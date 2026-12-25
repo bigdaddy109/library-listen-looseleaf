@@ -110,25 +110,43 @@ async function publish(db: IDBDatabase, row: FileRow) {
   return true;
 }
 
-let keepsBlobs = true;
+let blobProbe: Promise<boolean> | null = null;
 
-/** A private window in Safari refuses to store a Blob. Plain bytes work there. */
+/**
+ * A private window in Safari does not keep a Blob, and may not say so. Try a tiny one, in a database
+ * of its own. A Blob is better when it works, because it stays on disk instead of in memory.
+ */
+function keepsBlobs() {
+  blobProbe ??= new Promise<boolean>((resolve) => {
+    const name = "librarylisten-probe";
+    setTimeout(() => resolve(false), 2000);
+    const request = indexedDB.open(name, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("probe");
+    request.onerror = () => resolve(false);
+    request.onsuccess = async () => {
+      const db = request.result;
+      try {
+        const tx = db.transaction("probe", "readwrite");
+        tx.objectStore("probe").put(new Blob(["ok"]), 1);
+        await saved(tx);
+        const back = await wait<unknown>(db.transaction("probe").objectStore("probe").get(1));
+        resolve(back instanceof Blob && (await back.text()) === "ok");
+      } catch {
+        resolve(false);
+      }
+      db.close();
+      indexedDB.deleteDatabase(name);
+    };
+  });
+  return blobProbe;
+}
+
 async function savePart(db: IDBDatabase, row: FileRow, n: number, blob: Blob) {
-  const put = async (body: Blob | ArrayBuffer) => {
-    const tx = db.transaction(["files", "parts"], "readwrite");
-    tx.objectStore("files").put(row);
-    tx.objectStore("parts").put(body, [row.id, n]);
-    await saved(tx);
-  };
-  if (keepsBlobs) {
-    try {
-      return await put(blob);
-    } catch (err) {
-      if ((err as DOMException | null)?.name === "QuotaExceededError") throw err;
-      keepsBlobs = false;
-    }
-  }
-  await put(await blob.arrayBuffer());
+  const body = (await keepsBlobs()) ? blob : await blob.arrayBuffer();
+  const tx = db.transaction(["files", "parts"], "readwrite");
+  tx.objectStore("files").put(row);
+  tx.objectStore("parts").put(body, [row.id, n]);
+  await saved(tx);
 }
 
 async function remove(db: IDBDatabase, id: string) {
