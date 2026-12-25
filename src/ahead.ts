@@ -96,19 +96,39 @@ function saved(tx: IDBTransaction) {
   return new Promise<void>((resolve, reject) => {
     tx.oncomplete = () => resolve();
     tx.onabort = () => reject(tx.error);
-    tx.onerror = () => reject(tx.error);
   });
 }
 
 const partsOf = (id: string) => IDBKeyRange.bound([id, 0], [id, Number.MAX_SAFE_INTEGER]);
 
 async function publish(db: IDBDatabase, row: FileRow) {
-  const parts = await wait<Blob[]>(db.transaction("parts").objectStore("parts").getAll(partsOf(row.id)));
+  const parts = await wait<(Blob | ArrayBuffer)[]>(db.transaction("parts").objectStore("parts").getAll(partsOf(row.id)));
   const type = TYPES[row.name.split(".").pop()?.toLowerCase() || ""] || "audio/mpeg";
   const blob = new Blob(parts, { type });
   if (blob.size !== row.size) return false;
   if (!urls.has(row.id)) urls.set(row.id, URL.createObjectURL(blob));
   return true;
+}
+
+let keepsBlobs = true;
+
+/** A private window in Safari refuses to store a Blob. Plain bytes work there. */
+async function savePart(db: IDBDatabase, row: FileRow, n: number, blob: Blob) {
+  const put = async (body: Blob | ArrayBuffer) => {
+    const tx = db.transaction(["files", "parts"], "readwrite");
+    tx.objectStore("files").put(row);
+    tx.objectStore("parts").put(body, [row.id, n]);
+    await saved(tx);
+  };
+  if (keepsBlobs) {
+    try {
+      return await put(blob);
+    } catch (err) {
+      if ((err as DOMException | null)?.name === "QuotaExceededError") throw err;
+      keepsBlobs = false;
+    }
+  }
+  await put(await blob.arrayBuffer());
 }
 
 async function remove(db: IDBDatabase, id: string) {
@@ -185,10 +205,7 @@ export async function holdAhead(plan: AheadFile[], fetchPart: (id: string, start
         const blob = await fetchPart(file.id, range.start, range.end);
         if (epoch !== started) return;
         if (blob.size !== range.end - range.start + 1) throw new Error("short part");
-        const tx = db.transaction(["files", "parts"], "readwrite");
-        tx.objectStore("files").put(row);
-        tx.objectStore("parts").put(blob, [file.id, n]);
-        await saved(tx);
+        await savePart(db, row, n, blob);
       }
       if (epoch !== started) return;
       if (!(await publish(db, row))) {
@@ -199,8 +216,9 @@ export async function holdAhead(plan: AheadFile[], fetchPart: (id: string, start
       tx.objectStore("files").put({ ...row, done: true, at: Date.now() });
       await saved(tx);
     }
-  } catch {
+  } catch (err) {
     /* Tried again while playback goes on. */
+    console.warn("Could not store the next chapters.", err);
   } finally {
     running = false;
   }
