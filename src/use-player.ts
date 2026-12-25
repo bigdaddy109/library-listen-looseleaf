@@ -25,6 +25,8 @@ export type Cue = {
   seek: number;
   /** Changes on purpose so a second open of the same chapter still re-cues. */
   token: number;
+  /** Move to the copy on this device even though the stream still plays. */
+  local?: boolean;
 };
 
 const TICK_MS = 10_000;
@@ -140,7 +142,7 @@ export function usePlayer(
       if (cancelled) return;
       if (!wantPlayRef.current) audio.pause();
       onMeta = () => apply();
-      if (!holds(audio, chapter)) audio.src = sourceOf(chapter);
+      if (!holds(audio, chapter) || (cue.local && audio.src !== sourceOf(chapter))) audio.src = sourceOf(chapter);
       if (audio.readyState >= 1) apply();
       else audio.addEventListener("loadedmetadata", onMeta, { once: true });
     };
@@ -164,7 +166,7 @@ export function usePlayer(
       }
       /* Change over while the sound is on. A locked phone may refuse to start again after a failure. */
       const local = localUrl(chapter.file.driveId);
-      if (left < SWAP_BEFORE_MS && local && audio.src !== local) arm(cue.bookId, cue.chapterIndex, audio.currentTime, true);
+      if (left < SWAP_BEFORE_MS && local && audio.src !== local) arm(cue.bookId, cue.chapterIndex, audio.currentTime, true, true);
     };
     const onTime = () => {
       if (!armed.current || audio.paused) return;
@@ -241,10 +243,10 @@ export function usePlayer(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cue?.token, chapter?.url]);
 
-  function arm(bookId: string, chapterIndex: number, seek: number, play = false) {
+  function arm(bookId: string, chapterIndex: number, seek: number, play = false, local = false) {
     wantPlayRef.current = play;
     lastSaved.current = seek;
-    setCue({ bookId, chapterIndex, seek, token: Date.now() });
+    setCue({ bookId, chapterIndex, seek, token: Date.now(), local });
     setSeconds(seek);
     setPaused(!play);
     if (!play) audioRef.current?.pause();

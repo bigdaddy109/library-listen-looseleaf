@@ -22,17 +22,18 @@ const TYPES = {
   ".webmanifest": "application/manifest+json",
 };
 
-/** The demo file is 12 seconds. Its tag and first frame carry that length, so leave them out and repeat the rest. */
-async function chapterAudio(times) {
+/** The demo file is 90 seconds at 8 kbps. Its tag and first frame carry that length, so start after them. */
+async function chapterAudio(seconds) {
   const raw = await readFile(path.join(root, "public/demo/silence.mp3"));
   const tag = raw.toString("latin1", 0, 3) === "ID3" ? 10 + ((raw[6] << 21) | (raw[7] << 14) | (raw[8] << 7) | raw[9]) : 0;
   const isFrame = (at) => raw[at] === 0xff && (raw[at + 1] & 0xe0) === 0xe0;
-  let second = tag + 100;
-  while (second < raw.length - 400 && !(isFrame(second) && (isFrame(second + 182) || isFrame(second + 183)))) second += 1;
-  return Buffer.concat(Array(times).fill(raw.subarray(second)));
+  const next = (at) => [26, 27].map((size) => at + size).find(isFrame);
+  let start = tag + 200;
+  while (!(isFrame(start) && next(start) && next(next(start)))) start += 1;
+  return raw.subarray(start, start + seconds * 1000);
 }
 
-const audio = await chapterAudio(2);
+const audio = await chapterAudio(25);
 const folder = (id, name) => ({ id, name, mimeType: "application/vnd.google-apps.folder" });
 const mp3 = (id, name) => ({ id, name, mimeType: "audio/mpeg", size: String(audio.length) });
 const TREE = {

@@ -91,13 +91,14 @@ test("the worker gets the token back after the browser stopped it", async ({ pag
 test("playback goes on into the next chapter after the token ran out", async ({ page }) => {
   test.setTimeout(120_000);
   await google(page, { expiresIn: 100 });
+  await page.addInitScript(() => localStorage.setItem("librarylisten.v2.playbackMode", "continue"));
   await signIn(page);
   await openBook(page);
   await chapter(page, "The Lake").click();
   await expect.poll(async () => (await sound(page)).at, { timeout: 20_000 }).toBeGreaterThan(1);
   await expect.poll(async () => (await sound(page)).src, { timeout: 30_000 }).toContain("blob:");
-  const swapped = await sound(page);
-  expect(swapped.at === 0 || swapped.at > 5).toBe(true);
+  /* The change-over keeps the place. It happens about ten seconds in. */
+  await expect.poll(async () => (await sound(page)).at, { timeout: 5_000 }).toBeGreaterThan(5);
 
   await google(page, { signedIn: false, endTokens: true });
   await expect(page.getByRole("button", { name: /2\. The Crash/ })).toHaveAttribute("data-variant", "default", { timeout: 60_000 });
