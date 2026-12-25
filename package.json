@@ -7,6 +7,7 @@
     "build": "tsc -p tsconfig.json --noEmit && vite build",
     "test": "vitest run",
     "test:shelf": "playwright test",
+    "test:signin": "playwright test -c playwright.signin.config.ts",
     "preview": "vite preview --host 127.0.0.1 --port 4173"
   },
   "dependencies": {

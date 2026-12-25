@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { ensureMediaWorker, getAccessToken } from "./drive";
+import { AHEAD_START_MS, SWAP_BEFORE_MS, holdAhead, localUrl, planAhead } from "./ahead";
+import { ensureMediaWorker, fetchDrivePart, getAccessToken } from "./drive";
 import {
   applyProgress,
   formatClock,
@@ -16,6 +17,7 @@ import {
   type ProgressMap,
 } from "./library";
 import { playbackSession, publishPlaybackSession } from "./media-session";
+import { tokenLeftMs } from "./session";
 
 export type Cue = {
   bookId: string;
@@ -23,13 +25,37 @@ export type Cue = {
   seek: number;
   /** Changes on purpose so a second open of the same chapter still re-cues. */
   token: number;
+  /** Move to the copy on this device even though the stream still plays. */
+  local?: boolean;
 };
+
+const TICK_MS = 10_000;
+
+const streams = (chapter: Chapter) => chapter.url.includes("/drive-media/");
+/** The copy on this device when there is one. It plays without Google. */
+const sourceOf = (chapter: Chapter) => localUrl(chapter.file.driveId) ?? chapter.url;
+
+function holds(audio: HTMLAudioElement, chapter: Chapter) {
+  if (!audio.src || audio.error) return false;
+  return audio.src === new URL(chapter.url, location.href).href || audio.src === localUrl(chapter.file.driveId);
+}
+
+/** Nothing can play until there is a new token. */
+const needsToken = (chapter: Chapter) => streams(chapter) && !localUrl(chapter.file.driveId) && !getAccessToken();
 
 /**
  * Cues audio at the saved spot.
  * Opening a book leaves it paused. Play, and tapping a chapter, start playback.
+ *
+ * `onNeedToken` runs when playback is wanted and the sign-in has run out. It returns true when it
+ * takes over, and then the spot is already saved.
  */
-export function usePlayer(books: Book[], progress: ProgressMap, onProgress: (next: ProgressMap) => void) {
+export function usePlayer(
+  books: Book[],
+  progress: ProgressMap,
+  onProgress: (next: ProgressMap) => void,
+  onNeedToken: (bookId: string) => boolean = () => false,
+) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [cue, setCue] = useState<Cue | null>(null);
   const [paused, setPaused] = useState(true);
@@ -46,6 +72,9 @@ export function usePlayer(books: Book[], progress: ProgressMap, onProgress: (nex
   const progressRef = useRef(progress);
   booksRef.current = books;
   progressRef.current = progress;
+  const onNeedTokenRef = useRef(onNeedToken);
+  onNeedTokenRef.current = onNeedToken;
+  const lastTick = useRef(0);
 
   const book = books.find((item) => item.id === cue?.bookId) ?? null;
   const chapter = book?.chapters[cue?.chapterIndex ?? -1] ?? null;
@@ -104,24 +133,44 @@ export function usePlayer(books: Book[], progress: ProgressMap, onProgress: (nex
       }
     };
 
-    const src = new URL(chapter.url, location.href).href;
     let onMeta: (() => void) | null = null;
     const cueMedia = async () => {
-      if (chapter.url.includes("/drive-media/")) {
+      if (streams(chapter) && !localUrl(chapter.file.driveId)) {
         const token = getAccessToken();
         if (token) await ensureMediaWorker(token);
       }
       if (cancelled) return;
       if (!wantPlayRef.current) audio.pause();
       onMeta = () => apply();
-      if (audio.src !== src) audio.src = chapter.url;
+      if (!holds(audio, chapter) || (cue.local && audio.src !== sourceOf(chapter))) audio.src = sourceOf(chapter);
       if (audio.readyState >= 1) apply();
       else audio.addEventListener("loadedmetadata", onMeta, { once: true });
     };
     void cueMedia();
 
+    const beforeTokenEnds = () => {
+      const now = Date.now();
+      if (!book || !streams(chapter) || now - lastTick.current < TICK_MS) return;
+      lastTick.current = now;
+      const left = tokenLeftMs(now);
+      if (left > AHEAD_START_MS) return;
+      if (left > 0) {
+        const plan = planAhead({
+          files: book.chapters.map(({ file }) => (file.driveId ? { id: file.driveId, size: file.size ?? 0, name: file.name } : null)),
+          index: cue.chapterIndex,
+          position: audio.currentTime,
+          duration: Number.isFinite(audio.duration) ? audio.duration : 0,
+          repeat: playbackModeRef.current === "repeat",
+        });
+        void holdAhead(plan, fetchDrivePart);
+      }
+      /* Change over while the sound is on. A locked phone may refuse to start again after a failure. */
+      const local = localUrl(chapter.file.driveId);
+      if (left < SWAP_BEFORE_MS && local && audio.src !== local) arm(cue.bookId, cue.chapterIndex, audio.currentTime, true, true);
+    };
     const onTime = () => {
       if (!armed.current || audio.paused) return;
+      beforeTokenEnds();
       setSeconds(audio.currentTime);
       setPaused(false);
       if (Math.abs(audio.currentTime - lastSaved.current) < 1) return;
@@ -135,6 +184,8 @@ export function usePlayer(books: Book[], progress: ProgressMap, onProgress: (nex
       if (audio.currentTime > 0) remember(cue.bookId, chapter.id, audio.currentTime, dur);
     };
     const onPlay = () => {
+      /* The lock screen starts the element directly. */
+      wantPlayRef.current = true;
       setStarted(true);
       setPaused(false);
       showNowPlaying(book, chapter);
@@ -166,7 +217,19 @@ export function usePlayer(books: Book[], progress: ProgressMap, onProgress: (nex
     audio.addEventListener("timeupdate", onTime);
     audio.addEventListener("pause", onPause);
     audio.addEventListener("play", onPlay);
+    const onError = () => {
+      if (!audio.error || !streams(chapter)) return;
+      const spot = Math.max(0, lastSaved.current);
+      const local = localUrl(chapter.file.driveId);
+      if (local && audio.src !== local) {
+        arm(cue.bookId, cue.chapterIndex, spot, wantPlayRef.current);
+        return;
+      }
+      if (wantPlayRef.current && needsToken(chapter)) leaveForToken(cue.bookId, chapter, spot);
+      setPaused(true);
+    };
     audio.addEventListener("ended", onEnded);
+    audio.addEventListener("error", onError);
     return () => {
       cancelled = true;
       if (onMeta) audio.removeEventListener("loadedmetadata", onMeta);
@@ -174,33 +237,43 @@ export function usePlayer(books: Book[], progress: ProgressMap, onProgress: (nex
       audio.removeEventListener("pause", onPause);
       audio.removeEventListener("play", onPlay);
       audio.removeEventListener("ended", onEnded);
+      audio.removeEventListener("error", onError);
     };
     // chapter.url identity is the cue. Re-running on progress would jump backward.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cue?.token, chapter?.url]);
 
-  function arm(bookId: string, chapterIndex: number, seek: number, play = false) {
+  function arm(bookId: string, chapterIndex: number, seek: number, play = false, local = false) {
     wantPlayRef.current = play;
     lastSaved.current = seek;
-    setCue({ bookId, chapterIndex, seek, token: Date.now() });
+    setCue({ bookId, chapterIndex, seek, token: Date.now(), local });
     setSeconds(seek);
     setPaused(!play);
     if (!play) audioRef.current?.pause();
   }
 
-  function primePlayback(url: string, currentBook: Book | null = book, currentChapter: Chapter | null = chapter) {
+  /** Save the spot, then let the page fetch a new token. False when it cannot. */
+  function leaveForToken(bookId: string, target: Chapter, seekTo: number) {
+    remember(bookId, target.id, seekTo, null);
+    if (!onNeedTokenRef.current(bookId)) return false;
+    wantPlayRef.current = false;
+    audioRef.current?.pause();
+    setPaused(true);
+    return true;
+  }
+
+  function primePlayback(target: Chapter, currentBook: Book | null = book, currentChapter: Chapter | null = chapter) {
     const audio = audioRef.current;
-    if (!audio || !url) return;
+    if (!audio || !target.url) return;
     showNowPlaying(currentBook, currentChapter);
     wantPlayRef.current = true;
     setPaused(false);
     const start = () => {
       const el = audioRef.current;
       if (!el || !wantPlayRef.current) return;
-      const src = new URL(url, location.href).href;
-      if (el.src !== src) {
+      if (!holds(el, target)) {
         armed.current = false;
-        el.src = url;
+        el.src = sourceOf(target);
       }
       void el.play().then(() => {
         if (wantPlayRef.current) setPaused(false);
@@ -208,7 +281,7 @@ export function usePlayer(books: Book[], progress: ProgressMap, onProgress: (nex
         /* The cue effect seeks, then calls play() again once the file is ready. */
       });
     };
-    if (url.includes("/drive-media/")) {
+    if (streams(target) && !localUrl(target.file.driveId)) {
       const token = getAccessToken();
       if (token) {
         void ensureMediaWorker(token).then(start);
@@ -233,9 +306,16 @@ export function usePlayer(books: Book[], progress: ProgressMap, onProgress: (nex
       void play();
       return;
     }
-    arm(book.id, plan.chapterIndex, plan.seekSeconds, true);
     const next = book.chapters[plan.chapterIndex];
-    if (next?.url) primePlayback(next.url, book, next);
+    if (next && needsToken(next) && leaveForToken(book.id, next, plan.seekSeconds)) return;
+    arm(book.id, plan.chapterIndex, plan.seekSeconds, true);
+    if (next?.url) primePlayback(next, book, next);
+  }
+
+  /** Back from Google: go on from the saved spot. The browser may still want a press of Play. */
+  function resumeBook(next: Book) {
+    const plan = planPausedOpen(next, progressRef.current);
+    arm(next.id, plan.chapterIndex, plan.seekSeconds, true);
   }
 
   function armBook(next: Book, map: ProgressMap = progressRef.current) {
@@ -246,19 +326,23 @@ export function usePlayer(books: Book[], progress: ProgressMap, onProgress: (nex
 
   async function play() {
     const audio = audioRef.current;
-    if (!audio || !chapter?.url) return;
+    if (!audio || !book || !cue || !chapter?.url) return;
+    if (needsToken(chapter) && leaveForToken(book.id, chapter, seconds)) return;
+    if (audio.error) {
+      playPlanned(book.id, cue.chapterIndex, seconds);
+      return;
+    }
     showNowPlaying(book, chapter);
     wantPlayRef.current = true;
     setPaused(false);
-    if (chapter.url.includes("/drive-media/")) {
+    if (streams(chapter) && !localUrl(chapter.file.driveId)) {
       const token = getAccessToken();
       if (token) await ensureMediaWorker(token);
       if (!wantPlayRef.current) return;
     }
-    const src = new URL(chapter.url, location.href).href;
-    if (audio.src !== src) {
+    if (!holds(audio, chapter)) {
       armed.current = false;
-      audio.src = chapter.url;
+      audio.src = sourceOf(chapter);
     }
     try {
       await audio.play();
@@ -305,8 +389,9 @@ export function usePlayer(books: Book[], progress: ProgressMap, onProgress: (nex
   function playPlanned(bookId: string, chapterIndex: number, seekTo: number) {
     const target = booksRef.current.find((item) => item.id === bookId);
     const next = target?.chapters[chapterIndex];
+    if (next && needsToken(next) && leaveForToken(bookId, next, seekTo)) return;
     arm(bookId, chapterIndex, seekTo, true);
-    if (next?.url && target) primePlayback(next.url, target, next);
+    if (next?.url && target) primePlayback(next, target, next);
   }
 
   function changeChapter(delta: number) {
@@ -338,6 +423,7 @@ export function usePlayer(books: Book[], progress: ProgressMap, onProgress: (nex
     armBook,
     arm,
     chooseChapter,
+    resumeBook,
     play,
     pause,
     toggle,

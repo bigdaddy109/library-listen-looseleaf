@@ -1,6 +1,9 @@
 /* Proxies Drive file bytes so <audio> and <img> can play without an Authorization header. */
 let token = "";
 
+const ASK = "librarylisten-token-please";
+const DENIED = "librarylisten-token-denied";
+
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
 });
@@ -31,10 +34,34 @@ self.addEventListener("fetch", (event) => {
   const marker = "/drive-media/";
   const at = url.pathname.indexOf(marker);
   if (at < 0) return;
-  event.respondWith(proxy(url, event.request));
+  event.respondWith(proxy(url, event.request, event.clientId));
 });
 
-async function proxy(url, request) {
+/** The browser may stop this worker at any time, and the token goes with it. The page still has it. */
+async function askPage(clientId) {
+  const asking = clientId ? await self.clients.get(clientId) : null;
+  const pages = asking ? [asking] : await self.clients.matchAll({ type: "window" });
+  for (const page of pages) {
+    const answer = await new Promise((resolve) => {
+      const channel = new MessageChannel();
+      const timer = setTimeout(() => resolve(""), 3000);
+      channel.port1.onmessage = (event) => {
+        clearTimeout(timer);
+        resolve(String(event.data || ""));
+      };
+      page.postMessage({ type: ASK }, [channel.port2]);
+    });
+    if (answer) return answer;
+  }
+  return "";
+}
+
+async function tellPages(message) {
+  for (const page of await self.clients.matchAll({ type: "window" })) page.postMessage(message);
+}
+
+async function proxy(url, request, clientId) {
+  if (!token) token = await askPage(clientId);
   if (!token) return new Response("signed out", { status: 401 });
   const marker = "/drive-media/";
   const at = url.pathname.indexOf(marker);
@@ -46,14 +73,28 @@ async function proxy(url, request) {
     id = raw;
   }
   const name = url.searchParams.get("name") || "";
-  const headers = new Headers();
-  headers.set("Authorization", `Bearer ${token}`);
   const range = request.headers.get("Range");
-  if (range) headers.set("Range", range);
-  const upstream = await fetch(
-    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media&supportsAllDrives=true`,
-    { headers, mode: "cors", credentials: "omit", cache: "no-store", redirect: "follow" },
-  );
+  const load = (using) => {
+    const headers = new Headers();
+    headers.set("Authorization", `Bearer ${using}`);
+    if (range) headers.set("Range", range);
+    return fetch(
+      `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media&supportsAllDrives=true`,
+      { headers, mode: "cors", credentials: "omit", cache: "no-store", redirect: "follow" },
+    );
+  };
+  let used = token;
+  let upstream = await load(used);
+  if (upstream.status === 401) {
+    if (token === used) token = "";
+    await tellPages({ type: DENIED, token: used });
+    const newer = token || (await askPage(clientId));
+    if (newer && newer !== used) {
+      token = newer;
+      used = newer;
+      upstream = await load(used);
+    }
+  }
   if (upstream.type === "opaque" || !upstream.status) {
     return new Response("Drive media response was opaque", {
       status: 502,

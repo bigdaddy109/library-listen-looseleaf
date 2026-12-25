@@ -183,7 +183,7 @@ export function Shelf({
   mode: "demo" | "drive";
   query: string;
   setQuery: (value: string) => void;
-  status: "idle" | "signingIn" | "scanning";
+  status: "idle" | "signingIn" | "reconnecting" | "scanning";
   error: string;
   folders: DriveItem[];
   onSignIn: () => void;
@@ -253,6 +253,7 @@ export function Shelf({
       ) : null}
 
       {status === "scanning" ? <p className="font-hand">{text.scanning}</p> : null}
+      {status === "reconnecting" ? <p className="font-hand">{text.reconnecting}</p> : null}
 
       <div className="flex flex-col gap-2">
         <label className="sr-only" htmlFor="shelf-search">
@@ -288,7 +289,7 @@ export function Shelf({
         </Card>
       ) : null}
 
-      {visible.length === 0 ? (
+      {books.length === 0 && (status === "scanning" || status === "reconnecting") ? null : visible.length === 0 ? (
         <Empty>
           <EmptyHeader>
             <EmptyTitle>{books.length === 0 ? text.emptyLibrary : text.noMatchTitle}</EmptyTitle>
