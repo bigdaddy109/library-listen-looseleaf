@@ -132,8 +132,8 @@ export function App() {
     const answer = takeRedirect();
     if (answer) {
       backRef.current = { route: answer.back.route, play: answer.back.play };
-      if (answer.token) void loadFolder(answer.token);
-      else showDemo(answer.error);
+      if ("error" in answer) showDemo(answer.error);
+      else void loadFolder(answer.token);
     } else if (tokenLeftMs() <= 0 && rememberedAccount() !== null) {
       if (!signInSilently({ route: here, play: false }) && returning) showDemo(null);
     }
