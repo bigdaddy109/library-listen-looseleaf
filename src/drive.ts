@@ -1,9 +1,19 @@
 /**
  * Read-only Google Drive. Same public Web client as Library Listen v1.
  * The client id is browser config, not a secret. No client secret is used.
- * Tokens stay in memory. This file never writes them to localStorage.
+ * Tokens stay in memory (see session.ts). This file never writes them to localStorage.
  */
 import { AUDIO_EXT, EPUB_EXT, extOf, type Entry } from "./library";
+import {
+  dropToken,
+  finishRedirect,
+  freshToken,
+  maySignInSilently,
+  rememberedAccount,
+  setToken,
+  startRedirect,
+  type Return,
+} from "./session";
 
 export const GOOGLE_OAUTH_CLIENT_ID =
   "827714015808-hp9o0gl26mbcs8mmipjfu2dtuvv9vdo3.apps.googleusercontent.com";
@@ -29,7 +39,7 @@ export type DriveItem = {
   shortcutDetails?: { targetId?: string; targetMimeType?: string };
 };
 
-export type DriveKind = "no-library" | "denied" | "config" | "cancelled" | "generic";
+export type DriveKind = "no-library" | "denied" | "config" | "cancelled" | "again" | "generic";
 
 export class DriveError extends Error {
   kind: DriveKind;
@@ -55,6 +65,7 @@ declare global {
           initTokenClient: (opts: {
             client_id: string;
             scope: string;
+            login_hint?: string;
             callback: (resp: TokenResponse) => void;
             error_callback?: (err: TokenResponse) => void;
           }) => { requestAccessToken: (opts?: { prompt?: string }) => void };
@@ -146,7 +157,10 @@ export function isIosLike(nav: Navigator | undefined = globalThis.navigator) {
   return /Macintosh/i.test(ua) && Number(nav?.maxTouchPoints) > 1;
 }
 
-/** Desktop Pages uses the GIS popup. Phones and localhost leave the page and come back. */
+/**
+ * How a click signs in. Desktop Pages uses the GIS popup. Phones and localhost leave the page and come back.
+ * Renewing by itself always leaves the page, because a popup needs a click.
+ */
 export function usesRedirect(hostname = globalThis.location?.hostname, nav?: Navigator) {
   return isLocalHost(hostname) || isIosLike(nav);
 }
@@ -160,38 +174,44 @@ export function implicitRedirectUri(loc: Location | undefined = globalThis.locat
   return origin + path;
 }
 
-export function implicitAuthUrl(loc?: Location) {
+/**
+ * `silent` asks Google to answer at once, without showing anything. It works while the browser is
+ * still signed in to Google and this site is still allowed. Otherwise Google comes back with an error.
+ */
+export function implicitAuthUrl({
+  loc,
+  state,
+  silent = false,
+  account = null,
+}: { loc?: Location; state?: string; silent?: boolean; account?: string | null } = {}) {
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   url.searchParams.set("client_id", GOOGLE_OAUTH_CLIENT_ID);
   url.searchParams.set("redirect_uri", implicitRedirectUri(loc));
   url.searchParams.set("response_type", "token");
   url.searchParams.set("scope", DRIVE_READONLY_SCOPE);
   url.searchParams.set("include_granted_scopes", "true");
-  url.searchParams.set("prompt", "select_account");
+  if (state) url.searchParams.set("state", state);
+  if (account) url.searchParams.set("login_hint", account);
+  if (silent) url.searchParams.set("prompt", "none");
+  else if (!account) url.searchParams.set("prompt", "select_account");
   return url.href;
 }
 
 export function parseImplicitHash(hash: string) {
   const params = new URLSearchParams(String(hash || "").replace(/^#/, ""));
+  const state = params.get("state") ?? undefined;
   const accessToken = params.get("access_token");
   if (accessToken) {
     const expires = Number(params.get("expires_in"));
-    return { accessToken, expiresIn: Number.isFinite(expires) && expires > 0 ? expires : 3600 };
+    return { accessToken, expiresIn: Number.isFinite(expires) && expires > 0 ? expires : 3600, state, error: undefined, description: undefined };
   }
   const error = params.get("error");
   if (!error) return null;
-  return { error, description: params.get("error_description") || "" };
+  return { accessToken: undefined, error, description: params.get("error_description") || "", state };
 }
-
-let memoryToken: string | null = null;
 
 export function getAccessToken() {
-  return memoryToken;
-}
-
-export function setAccessToken(token: string | null) {
-  memoryToken = token || null;
-  return memoryToken;
+  return freshToken();
 }
 
 function loadScript(src: string) {
@@ -218,6 +238,8 @@ function loadScript(src: string) {
 }
 
 const TOKEN_MESSAGE = "librarylisten-token";
+const ASK_MESSAGE = "librarylisten-token-please";
+const DENIED_MESSAGE = "librarylisten-token-denied";
 
 function postToken(token: string) {
   const message = { type: TOKEN_MESSAGE, token };
@@ -229,6 +251,22 @@ function postToken(token: string) {
 
 export function publishTokenToWorker(token: string) {
   postToken(token);
+}
+
+/**
+ * iOS stops an idle worker, and the worker forgets its token. It asks the page for it again.
+ * It also says when Google refused one.
+ */
+export function answerWorker() {
+  const worker = globalThis.navigator?.serviceWorker;
+  if (!worker) return () => {};
+  const onMessage = (event: MessageEvent) => {
+    if (event.data?.type === ASK_MESSAGE) event.ports[0]?.postMessage(freshToken() ?? "");
+    if (event.data?.type === DENIED_MESSAGE) dropToken(String(event.data.token || ""));
+  };
+  worker.addEventListener("message", onMessage);
+  worker.startMessages();
+  return () => worker.removeEventListener("message", onMessage);
 }
 
 /** The audio element cannot send Google's header. The worker must be in control first. */
@@ -275,15 +313,26 @@ export function pickLibraryFolder(folders: DriveItem[], filled: ReadonlyMap<stri
 }
 
 /**
- * Button click only. Does not run on page load, so a phone does not bounce to Google by itself.
- * Returns a token, or null when the browser is leaving for the redirect flow.
+ * Go to Google and straight back for a new token, without asking anything.
+ * False when that must not be tried now. True means this page is on its way out.
  */
-export function requestDriveToken(): Promise<string | null> {
+export function signInSilently(back: Omit<Return, "silent">) {
+  if (!maySignInSilently()) return false;
+  const state = startRedirect({ ...back, silent: true });
+  location.replace(implicitAuthUrl({ state, silent: true, account: rememberedAccount() }));
+  return true;
+}
+
+/**
+ * Button click only. Returns a token, or null when the browser is leaving for the redirect flow.
+ */
+export function requestDriveToken(back: Omit<Return, "silent"> = { route: "", play: false }): Promise<string | null> {
   if (!GOOGLE_OAUTH_CLIENT_ID.includes(".apps.googleusercontent.com")) {
     return Promise.reject(new DriveError("config", "missing client"));
   }
   if (usesRedirect()) {
-    location.assign(implicitAuthUrl());
+    const state = startRedirect({ ...back, silent: false });
+    location.assign(implicitAuthUrl({ state, account: rememberedAccount() }));
     return Promise.resolve(null);
   }
   return new Promise((resolve, reject) => {
@@ -297,6 +346,7 @@ export function requestDriveToken(): Promise<string | null> {
         const client = oauth.initTokenClient({
           client_id: GOOGLE_OAUTH_CLIENT_ID,
           scope: DRIVE_READONLY_SCOPE,
+          login_hint: rememberedAccount() || undefined,
           callback: (resp) => {
             if (resp.error) {
               if (resp.error === "access_denied") reject(new DriveError("cancelled", resp.error_description || resp.error));
@@ -307,7 +357,7 @@ export function requestDriveToken(): Promise<string | null> {
               reject(new DriveError("generic", "no token"));
               return;
             }
-            setAccessToken(resp.access_token);
+            setToken(resp.access_token, Number(resp.expires_in) || 3600);
             publishTokenToWorker(resp.access_token);
             resolve(resp.access_token);
           },
@@ -317,28 +367,56 @@ export function requestDriveToken(): Promise<string | null> {
             else reject(new DriveError("generic", err?.error_description || code || "popup"));
           },
         });
-        client.requestAccessToken({ prompt: "select_account" });
+        client.requestAccessToken({ prompt: rememberedAccount() ? "" : "select_account" });
       })
       .catch((err) => reject(err instanceof DriveError ? err : new DriveError("generic", String(err))));
   });
 }
 
-/** Read `#access_token` after a phone or localhost redirect. Desktop popup does not use this. */
-export function takeRedirectToken(loc: Location = location) {
-  if (!usesRedirect(loc.hostname)) return null;
+export type RedirectResult =
+  | { token: string; back: Return }
+  | { token: null; error: DriveError; back: Return };
+
+/** Read Google's answer from the address, once. Null when this load is not a return from Google. */
+export function takeRedirect(loc: Location = location): RedirectResult | null {
   const parsed = parseImplicitHash(loc.hash);
   if (!parsed) return null;
-  if ("error" in parsed && parsed.error) {
-    history.replaceState({}, "", `${loc.pathname}${loc.search}`);
-    if (parsed.error === "access_denied") throw new DriveError("cancelled", parsed.description || parsed.error);
-    throw new DriveError("denied", parsed.description || parsed.error);
-  }
-  if (!("accessToken" in parsed) || !parsed.accessToken) return null;
-  const token = parsed.accessToken;
   history.replaceState({}, "", `${loc.pathname}${loc.search}`);
-  setAccessToken(token);
-  publishTokenToWorker(token);
-  return token;
+  const back = finishRedirect(parsed.state, !!parsed.accessToken);
+  /* An answer this browser did not ask for could belong to someone else's account. */
+  if (!back) {
+    return { token: null, error: new DriveError("again", "state"), back: { silent: false, route: "", play: false } };
+  }
+  if (!parsed.accessToken) {
+    const kind = back.silent ? "again" : parsed.error === "access_denied" ? "cancelled" : "denied";
+    return { token: null, error: new DriveError(kind, parsed.description || parsed.error || ""), back };
+  }
+  setToken(parsed.accessToken, parsed.expiresIn);
+  publishTokenToWorker(parsed.accessToken);
+  return { token: parsed.accessToken, back };
+}
+
+/** The signed-in address, so Google can renew without asking which account. Empty when it will not say. */
+export async function fetchAccount(token: string, fetchImpl: typeof fetch = fetch) {
+  try {
+    const body = await driveGet(`${DRIVE_API}/about?fields=user(emailAddress)`, token, fetchImpl);
+    return String(body.user?.emailAddress || "");
+  } catch {
+    return "";
+  }
+}
+
+/** One piece of an audio file, straight from Drive. */
+export async function fetchDrivePart(id: string, start: number, end: number) {
+  const token = freshToken();
+  if (!token) throw new DriveError("denied", "no token");
+  const res = await fetch(`${DRIVE_API}/files/${encodeURIComponent(id)}?alt=media&supportsAllDrives=true`, {
+    headers: { Authorization: `Bearer ${token}`, Range: `bytes=${start}-${end}` },
+    cache: "no-store",
+  });
+  if (res.status === 401) dropToken(token);
+  if (!res.ok) throw new DriveError("generic", String(res.status));
+  return res.blob();
 }
 
 async function driveGet(url: string, token: string, fetchImpl: typeof fetch) {

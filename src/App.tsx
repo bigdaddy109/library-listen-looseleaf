@@ -1,9 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { InkProvider } from "@/lib/ink/react";
+import { clearAhead, openAhead } from "./ahead";
 import { demoBooks, ensureDemoProgress } from "./demo";
 import {
   DriveError,
+  answerWorker,
+  fetchAccount,
   findLibraryFolders,
   driveListAll,
   ensureMediaWorker,
@@ -15,18 +18,35 @@ import {
   rememberedFolder,
   rememberFolder,
   requestDriveToken,
-  setAccessToken,
-  takeRedirectToken,
+  signInSilently,
+  takeRedirect,
   walkLibrary,
   type DriveItem,
 } from "./drive";
 import { LANG_KEY, copy, type Lang } from "./i18n";
 import { buildLibrary, miniPlayerVisible, resolveBookMedia, type Book, type ProgressMap } from "./library";
+import {
+  RENEW_WHEN_IDLE_MS,
+  forgetAccount,
+  maySignInSilently,
+  rememberAccount,
+  rememberedAccount,
+  setToken,
+  tokenLeftMs,
+  type Return,
+} from "./session";
 import { usePlayer } from "./use-player";
 import { BookScreen, Frame, MiniPlayer, PlayerScreen, PlayerSheet, Shelf } from "./views";
 
 type Route = { name: "shelf" } | { name: "book"; id: string } | { name: "player"; id: string };
-type Status = "idle" | "signingIn" | "scanning";
+type Status = "idle" | "signingIn" | "reconnecting" | "scanning";
+/** Where to be once the shelf is loaded. */
+type Back = Omit<Return, "silent">;
+
+/** This load is a return from Google, or can go there and back without a click. */
+function startsSignedIn() {
+  return /[#&]access_token=/.test(location.hash) || (!/[#&]error=/.test(location.hash) && maySignInSilently());
+}
 
 function readLang(): Lang {
   try {
@@ -60,15 +80,20 @@ function routeHash(route: Route) {
 export function App() {
   const [lang, setLangState] = useState<Lang>(readLang);
   const [route, setRoute] = useState<Route>(() => parseRoute(location.hash));
-  const [books, setBooks] = useState<Book[]>(() => demoBooks(import.meta.env.BASE_URL));
-  const [mode, setMode] = useState<"demo" | "drive">("demo");
+  const [returning] = useState(startsSignedIn);
+  const [books, setBooks] = useState<Book[]>(() => (returning ? [] : demoBooks(import.meta.env.BASE_URL)));
+  const [mode, setMode] = useState<"demo" | "drive">(returning ? "drive" : "demo");
   const [progress, setProgress] = useState<ProgressMap>(() => ensureDemoProgress());
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<Status>("idle");
+  const [status, setStatus] = useState<Status>(returning ? "reconnecting" : "idle");
   const [error, setError] = useState("");
   const [folders, setFolders] = useState<DriveItem[]>([]);
   const [playerOpen, setPlayerOpen] = useState(false);
-  const player = usePlayer(books, progress, setProgress);
+  /** Kept while Google wants a click, so that sign-in still ends up in the same place. */
+  const backRef = useRef<Back>({ route: "", play: false });
+  const waitingToPlayRef = useRef("");
+  const autoplayRef = useRef(false);
+  const player = usePlayer(books, progress, setProgress, renewToPlay);
   const text = copy(lang);
 
   useEffect(() => {
@@ -101,20 +126,52 @@ export function App() {
 
   useEffect(() => {
     void registerMediaWorker();
-    try {
-      const token = takeRedirectToken();
-      if (token) void loadFolder(token);
-    } catch (err) {
-      setError(messageFor(err, "zh-TW"));
+    void openAhead();
+    const stopAnswering = answerWorker();
+    const here = location.hash;
+    const answer = takeRedirect();
+    if (answer) {
+      backRef.current = { route: answer.back.route, play: answer.back.play };
+      if (answer.token) void loadFolder(answer.token);
+      else showDemo(answer.error);
+    } else if (tokenLeftMs() <= 0 && rememberedAccount() !== null) {
+      if (!signInSilently({ route: here, play: false }) && returning) showDemo(null);
     }
-    // The redirect token is only present on the first load.
+    return stopAnswering;
+    // Google's answer is only present on the first load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const onShownRef = useRef(() => {});
+  onShownRef.current = () => {
+    if (document.hidden || mode !== "drive" || status !== "idle") return;
+    const audio = player.audioRef.current;
+    if (audio && !audio.paused) return;
+    const playing = waitingToPlayRef.current;
+    if (playing) renewToPlay(playing);
+    else if (tokenLeftMs() < RENEW_WHEN_IDLE_MS) signInSilently({ route: routeHash(route), play: false });
+  };
+  useEffect(() => {
+    const onShown = () => onShownRef.current();
+    document.addEventListener("visibilitychange", onShown);
+    window.addEventListener("pageshow", onShown);
+    window.addEventListener("online", onShown);
+    return () => {
+      document.removeEventListener("visibilitychange", onShown);
+      window.removeEventListener("pageshow", onShown);
+      window.removeEventListener("online", onShown);
+    };
   }, []);
 
   useEffect(() => {
     if (route.name === "shelf") return;
     const next = books.find((book) => book.id === route.id);
     if (!next) return;
+    if (autoplayRef.current) {
+      autoplayRef.current = false;
+      player.resumeBook(next);
+      return;
+    }
     if (player.cue?.bookId === next.id) return;
     player.armBook(next);
     // armBook identity changes every render; cue.bookId is the guard.
@@ -131,12 +188,29 @@ export function App() {
     setLangState(next);
   }
 
+  /** Playback needs a new token. Go to Google and back to the player, now or once the page is in view. */
+  function renewToPlay(bookId: string) {
+    const back = { route: routeHash({ name: "player", id: bookId }), play: true };
+    backRef.current = back;
+    waitingToPlayRef.current = bookId;
+    return document.hidden || signInSilently(back);
+  }
+
+  function showDemo(err: unknown) {
+    setMode("demo");
+    setBooks(demoBooks(import.meta.env.BASE_URL));
+    setStatus("idle");
+    setError(err ? messageFor(err) : "");
+    go({ name: "shelf" });
+  }
+
   function messageFor(err: unknown, which: Lang = lang) {
     const labels = copy(which);
     if (err instanceof DriveError) {
       if (err.kind === "no-library") return labels.errorNoLibrary;
       if (err.kind === "denied") return labels.errorDenied;
       if (err.kind === "cancelled") return labels.cancelled;
+      if (err.kind === "again") return labels.errorAgain;
       if (err.kind === "config") return labels.errorConfig;
     }
     return labels.errorGeneric;
@@ -175,6 +249,7 @@ export function App() {
           if (picked) folder = picked;
           else {
             const choices = found.filter((item) => filled.get(item.id) !== false);
+            if (books.length === 0) showDemo(null);
             setFolders(choices.length ? choices : found);
             setStatus("idle");
             return;
@@ -183,6 +258,9 @@ export function App() {
       }
       await ensureMediaWorker(token);
       rememberFolder(folder.id);
+      void fetchAccount(token).then((email) => {
+        if (tokenLeftMs() > 0) rememberAccount(email || rememberedAccount() || "");
+      });
       const entries = await walkLibrary(
         folder.id,
         (id) => driveListAll(token, `'${id.replaceAll("'", "\\'")}' in parents and trashed=false`, fetch, { corpora: "allDrives" }),
@@ -193,10 +271,18 @@ export function App() {
       setMode("drive");
       setFolders([]);
       setStatus("idle");
-      go({ name: "shelf" });
+      const back = backRef.current;
+      backRef.current = { route: "", play: false };
+      const target = parseRoute(back.route);
+      const known = target.name !== "shelf" && next.some((book) => book.id === target.id);
+      autoplayRef.current = known && back.play;
+      go(known ? target : { name: "shelf" });
     } catch (err) {
-      setStatus("idle");
-      setError(messageFor(err));
+      if (books.length === 0) showDemo(err);
+      else {
+        setStatus("idle");
+        setError(messageFor(err));
+      }
     }
   }
 
@@ -204,7 +290,7 @@ export function App() {
     setStatus("signingIn");
     setError("");
     try {
-      const token = await requestDriveToken();
+      const token = await requestDriveToken(backRef.current);
       if (!token) return;
       await loadFolder(token);
     } catch (err) {
@@ -215,8 +301,12 @@ export function App() {
 
   function signOut() {
     player.pause();
-    setAccessToken(null);
+    setToken(null);
     publishTokenToWorker("");
+    forgetAccount();
+    void clearAhead();
+    backRef.current = { route: "", play: false };
+    waitingToPlayRef.current = "";
     forgetFolder();
     setMode("demo");
     setBooks(demoBooks(import.meta.env.BASE_URL));
@@ -275,7 +365,9 @@ export function App() {
           />
         ) : null}
 
-        {route.name !== "shelf" && !current ? (
+        {route.name !== "shelf" && !current && status !== "idle" ? <p className="font-hand">{text.reconnecting}</p> : null}
+
+        {route.name !== "shelf" && !current && status === "idle" ? (
           <EmptyMissing text={text} onBack={() => go({ name: "shelf" })} />
         ) : null}
 
