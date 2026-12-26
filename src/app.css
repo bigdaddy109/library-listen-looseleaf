@@ -10,12 +10,49 @@ body {
   margin: 0;
 }
 
+/* One notebook color per series. All of them carry the ink at well over 7:1. */
+:root {
+  --cover-blue: #bcd8f0;
+  --cover-pink: #f6b8b0;
+  --cover-green: #cfe6a8;
+  --cover-orange: #f7c08e;
+  --cover-lilac: #d9cdf0;
+  --cover-teal: #b0dcd2;
+  --cover-kraft: #dcc8a3;
+  --cover-yellow: #f7e38a;
+}
+
+/* The same cream as the drawings' own background. */
+.cover-label {
+  background: #f6f0e4;
+  box-shadow: 0 1px 2px rgb(var(--ll-shade) / 0.28);
+}
+
+.shelf-press {
+  cursor: pointer;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  touch-action: manipulation;
+  transition: translate var(--ll-dur-press) ease-out;
+}
+
+.shelf-press:active {
+  translate: 0 2px;
+}
+
+.shelf-press:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 4px;
+}
+
 .ll-dock {
   padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
 }
 
 .ll-mini-spacer {
-  height: calc(var(--ll-mini-offset, 9.5rem) + 0.75rem);
+  height: calc(var(--ll-mini-offset, 5.5rem) + 0.75rem);
 }
 
 .ll-mini-track {

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Popover } from "radix-ui";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,7 +17,7 @@ import immuneIcon from "./assets/series-icons/immune.png";
 import schoolIcon from "./assets/series-icons/middle-school.png";
 import whatIfIcon from "./assets/series-icons/what-if.png";
 import whatIf2Icon from "./assets/series-icons/what-if-2.png";
-import { bookFraction, coverKind, formatClock, planPausedOpen, seriesIconName, type Book, type PlaybackMode, type ProgressMap } from "./library";
+import { bookFraction, coverKind, coverText, formatClock, planPausedOpen, seriesIconName, type Book, type PlaybackMode, type ProgressMap } from "./library";
 
 export function seriesLine(book: Book) {
   if (book.seriesZh === book.seriesEn) return book.seriesZh;
@@ -33,39 +34,56 @@ function seriesIcon(book: Book) {
   return null;
 }
 
+/** A notebook in the series color, with the series drawing pasted on as its label. */
 export function Cover({ book, shape = "poster" }: { book: Book; shape?: "poster" | "square" }) {
-  const kind = coverKind(book);
-  const stock = kind === "woods" ? "kraft" : kind === "school" ? "pad" : "card";
-  const square = shape === "square";
   const icon = seriesIcon(book);
+  const square = shape === "square";
+  const { volume, title } = coverText(book);
   return (
     <Paper
-      stock={stock}
+      stock="card"
       rules="none"
       tilt={false}
       tape={false}
       shadow="card"
       seed={book.id}
       data-cover="designed"
+      data-tone={book.tone ?? "kraft"}
+      style={{ "--ll-stock": `var(--cover-${book.tone ?? "kraft"})` } as CSSProperties}
       className={
         square
-          ? "flex aspect-square w-full items-center justify-center p-1 text-ink"
-          : "flex aspect-[3/4] w-24 shrink-0 flex-col justify-between p-2 text-ink"
+          ? "flex aspect-square w-full items-center justify-center p-[9%] text-ink"
+          : "@container flex aspect-[4/5] w-full flex-col items-center text-ink"
       }
     >
-      {icon ? (
-        <img
-          data-cover-mark=""
-          data-series-icon={icon.name}
-          src={icon.src}
-          alt=""
-          className={square ? "h-full w-full object-contain" : "min-h-0 w-full flex-1 object-contain"}
-        />
-      ) : (
-        <CoverMark kind={kind} />
-      )}
+      {square ? null : <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[7%] border-r border-ink/20 bg-ink/10" />}
+      <span className={square ? "cover-label block w-full" : "cover-label mt-[11%] ml-[7%] block w-[56%] -rotate-2"}>
+        {icon ? (
+          <img data-cover-mark="" data-series-icon={icon.name} src={icon.src} alt="" className="block aspect-square w-full object-contain" />
+        ) : (
+          <span className="flex aspect-square w-full items-center justify-center p-[14%]">
+            <CoverMark kind={coverKind(book)} />
+          </span>
+        )}
+      </span>
       {square ? null : (
-        <p className="font-script text-sm leading-tight break-words">{book.seriesZh === book.seriesEn ? book.title : book.seriesZh}</p>
+        <>
+          {volume ? (
+            <span data-cover-volume="" className="absolute top-[5%] right-[7%] font-script text-[17cqw] leading-none">
+              {volume}
+            </span>
+          ) : null}
+          <span className="flex min-h-0 w-full flex-1 items-center pt-[3%] pr-[6%] pb-[4%] pl-[13%]">
+            <span
+              data-cover-title=""
+              className={`line-clamp-3 w-full text-center font-script leading-[1.12] font-semibold [overflow-wrap:anywhere] ${
+                title.length > 24 ? "text-[10cqw]" : "text-[12.5cqw]"
+              }`}
+            >
+              {title}
+            </span>
+          </span>
+        </>
       )}
     </Paper>
   );
@@ -74,7 +92,7 @@ export function Cover({ book, shape = "poster" }: { book: Book; shape?: "poster"
 function CoverMark({ kind }: { kind: "woods" | "school" | "book" }) {
   if (kind === "woods") {
     return (
-      <svg data-cover-mark="" viewBox="0 0 64 36" aria-hidden="true" className="h-8 w-full">
+      <svg data-cover-mark="" viewBox="0 0 64 36" aria-hidden="true" className="h-full w-full">
         <path d="M6 32 18 12 30 32M26 32 40 8 56 32" fill="none" stroke="currentColor" strokeWidth="2" />
         <path d="M32 32v-6" stroke="currentColor" strokeWidth="2" />
       </svg>
@@ -82,14 +100,14 @@ function CoverMark({ kind }: { kind: "woods" | "school" | "book" }) {
   }
   if (kind === "school") {
     return (
-      <svg data-cover-mark="" viewBox="0 0 64 36" aria-hidden="true" className="h-8 w-full">
+      <svg data-cover-mark="" viewBox="0 0 64 36" aria-hidden="true" className="h-full w-full">
         <path d="M8 30 V16 L32 8 56 16 V30" fill="none" stroke="currentColor" strokeWidth="2" />
         <path d="M28 30 v-8 h8 v8" fill="none" stroke="currentColor" strokeWidth="2" />
       </svg>
     );
   }
   return (
-    <svg data-cover-mark="" viewBox="0 0 64 36" aria-hidden="true" className="h-8 w-full">
+    <svg data-cover-mark="" viewBox="0 0 64 36" aria-hidden="true" className="h-full w-full">
       <path d="M14 8 h28 v20 H14 z" fill="none" stroke="currentColor" strokeWidth="2" />
       <path d="M20 14 h16 M20 20 h12" stroke="currentColor" strokeWidth="2" />
     </svg>
@@ -117,47 +135,91 @@ export function Frame({
 }) {
   return (
     <Paper as="main" stock="paper" rules="ruled" tape="top" tilt={false} className="mx-auto mt-8 mb-10 w-full min-w-0 min-h-[calc(100dvh-4.5rem)] max-w-5xl px-4 py-6 sm:px-8 sm:py-8">
-      <header className="mb-6 flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline">{mode === "drive" ? text.yourLibrary : text.demoShelf}</Badge>
-        </div>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div className="min-w-0">
-            <p data-app-name="" className="font-hand text-sm hyphens-none break-keep text-wrap">
-              {text.appName.split(" ").map((word, index) => (
-                <span key={`${word}-${index}`}>
-                  {index > 0 ? " " : null}
-                  <span className="whitespace-nowrap">{word}</span>
-                </span>
-              ))}
-            </p>
-            <h1 className="font-script text-4xl leading-none sm:text-5xl">{heading}</h1>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <ToggleGroup
-              type="single"
-              value={lang}
-              spacing={0}
-              variant="outline"
-              aria-label={text.language}
-              onValueChange={(value) => {
-                if (value === "zh-TW" || value === "en") setLang(value);
-              }}
-            >
-              <ToggleGroupItem value="zh-TW">中文</ToggleGroupItem>
-              <ToggleGroupItem value="en">EN</ToggleGroupItem>
-            </ToggleGroup>
-            {mode === "drive" ? (
-              <Button variant="outline" onClick={onSignOut}>
-                {text.signOut}
-              </Button>
-            ) : null}
+      <header className="mb-5 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p data-app-name="" className="font-hand text-sm hyphens-none break-keep text-wrap">
+            {text.appName.split(" ").map((word, index) => (
+              <span key={`${word}-${index}`}>
+                {index > 0 ? " " : null}
+                <span className="whitespace-nowrap">{word}</span>
+              </span>
+            ))}
+          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h1 className="font-script text-4xl leading-none break-words sm:text-5xl">{heading}</h1>
+            <Badge variant="outline">{mode === "drive" ? text.yourLibrary : text.demoShelf}</Badge>
           </div>
         </div>
+        <AppMenu text={text} lang={lang} setLang={setLang} onSignOut={mode === "drive" ? onSignOut : undefined} />
       </header>
       {children}
       {mini ? <div aria-hidden="true" className="ll-mini-spacer" /> : null}
     </Paper>
+  );
+}
+
+/** Things that are rarely needed: the language, and signing out. */
+function AppMenu({
+  text,
+  lang,
+  setLang,
+  onSignOut,
+}: {
+  text: Copy;
+  lang: Lang;
+  setLang: (lang: Lang) => void;
+  onSignOut?: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger asChild>
+        <Button variant="outline" size="icon" className="size-11" aria-label={text.menu}>
+          <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6">
+            <path d="M5 7.3 19 6.8M5.2 12.2 18.8 12M5 17l14 .3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        </Button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content align="end" sideOffset={8} collisionPadding={12} className="z-50 outline-none" aria-label={text.menu}>
+          <Paper stock="slip" tilt={false} tape={false} shadow="card" className="flex w-60 flex-col gap-4 p-4" data-app-menu="">
+            <div className="flex flex-col gap-2">
+              <p className="font-hand text-sm">{text.language}</p>
+              <ToggleGroup
+                type="single"
+                value={lang}
+                spacing={0}
+                variant="outline"
+                aria-label={text.language}
+                className="grid w-full grid-cols-2"
+                onValueChange={(value) => {
+                  if (value === "zh-TW" || value === "en") setLang(value);
+                }}
+              >
+                <ToggleGroupItem value="zh-TW" className="h-11 w-full">
+                  中文
+                </ToggleGroupItem>
+                <ToggleGroupItem value="en" className="h-11 w-full">
+                  EN
+                </ToggleGroupItem>
+              </ToggleGroup>
+            </div>
+            {onSignOut ? (
+              <Button
+                variant="outline"
+                className="h-11 w-full"
+                onClick={() => {
+                  setOpen(false);
+                  onSignOut();
+                }}
+              >
+                {text.signOut}
+              </Button>
+            ) : null}
+          </Paper>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
 
@@ -175,6 +237,8 @@ export function Shelf({
   onSignIn,
   onPickFolder,
   onOpen,
+  playingId = "",
+  onContinue,
 }: {
   text: Copy;
   lang: Lang;
@@ -189,6 +253,8 @@ export function Shelf({
   onSignIn: () => void;
   onPickFolder: (folder: DriveItem) => void;
   onOpen: (id: string) => void;
+  playingId?: string;
+  onContinue: (id: string) => void;
 }) {
   const q = query.trim().toLowerCase();
   const visible = books.filter((book) => {
@@ -198,7 +264,7 @@ export function Shelf({
       .toLowerCase();
     return blob.includes(q);
   });
-  const continued = [...visible]
+  const continued = [...books]
     .filter((book) => progress[book.id]?.chapterId && book.chapters.some((chapter) => chapter.id === progress[book.id].chapterId))
     .sort((a, b) => (progress[b.id]?.updatedAt || "").localeCompare(progress[a.id]?.updatedAt || ""))[0];
 
@@ -255,6 +321,17 @@ export function Shelf({
       {status === "scanning" ? <p className="font-hand">{text.scanning}</p> : null}
       {status === "reconnecting" ? <p className="font-hand">{text.reconnecting}</p> : null}
 
+      {continued ? (
+        <ContinueCard
+          book={continued}
+          text={text}
+          progress={progress}
+          playing={playingId === continued.id}
+          onOpen={() => onOpen(continued.id)}
+          onContinue={() => onContinue(continued.id)}
+        />
+      ) : null}
+
       <div className="flex flex-col gap-2">
         <label className="sr-only" htmlFor="shelf-search">
           {text.searchLabel}
@@ -268,27 +345,6 @@ export function Shelf({
         />
       </div>
 
-      {continued ? (
-        <Card tilt={false} stock="sticky-yellow" rules="none" className="w-full min-w-0 max-w-full">
-          <CardHeader>
-            <CardDescription>{text.continue}</CardDescription>
-            <CardTitle className="break-words">{continued.title}</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2">
-            <p className="text-sm">{seriesLine(continued)}</p>
-            <p className="font-hand">
-              {planPausedOpen(continued, progress).chapterTitle} · {formatClock(planPausedOpen(continued, progress).seekSeconds)}
-            </p>
-            <Progress value={(bookFraction(continued, progress) ?? 0) * 100} />
-          </CardContent>
-          <CardFooter className="min-w-0">
-            <Button className="h-auto w-full min-w-0 max-w-full whitespace-normal text-center sm:w-auto" aria-label={continued.title} onClick={() => onOpen(continued.id)}>
-              {text.openBook}
-            </Button>
-          </CardFooter>
-        </Card>
-      ) : null}
-
       {books.length === 0 && (status === "scanning" || status === "reconnecting") ? null : visible.length === 0 ? (
         <Empty>
           <EmptyHeader>
@@ -297,64 +353,89 @@ export function Shelf({
           </EmptyHeader>
         </Empty>
       ) : (
-        <BookGroups lang={lang} books={visible} text={text} progress={progress} onOpen={onOpen} />
+        <CoverWall lang={lang} books={visible} progress={progress} onOpen={onOpen} />
       )}
     </div>
   );
 }
 
-function BookGroups({
-  books,
+function ContinueCard({
+  book,
   text,
+  progress,
+  playing,
+  onOpen,
+  onContinue,
+}: {
+  book: Book;
+  text: Copy;
+  progress: ProgressMap;
+  playing: boolean;
+  onOpen: () => void;
+  onContinue: () => void;
+}) {
+  const plan = planPausedOpen(book, progress);
+  return (
+    <Card tilt={false} stock="sticky-yellow" rules="none" className="w-full min-w-0 max-w-full gap-3 py-3" data-continue="">
+      <CardContent className="flex min-w-0 items-center gap-3 px-3">
+        <button type="button" className="shelf-press flex min-w-0 flex-1 items-center gap-3 text-left" onClick={onOpen}>
+          <span className="block w-16 shrink-0">
+            <Cover book={book} shape="square" />
+          </span>
+          <span className="block min-w-0 flex-1">
+            <CardDescription>{text.continue}</CardDescription>
+            <CardTitle className="mt-0.5 line-clamp-2 text-xl leading-tight [overflow-wrap:anywhere]">{book.title}</CardTitle>
+            <span className="mt-0.5 block truncate font-hand text-sm">
+              {plan.chapterTitle} · {formatClock(plan.seekSeconds)}
+            </span>
+          </span>
+        </button>
+        <Button className="size-14 shrink-0 px-0" aria-label={`${playing ? text.pause : text.continue} ${book.title}`} onClick={onContinue}>
+          {playing ? <PauseMark /> : <PlayMark />}
+        </Button>
+      </CardContent>
+      <CardContent className="px-3">
+        <Progress size="sm" value={(bookFraction(book, progress) ?? 0) * 100} />
+      </CardContent>
+    </Card>
+  );
+}
+
+function CoverWall({
+  books,
   lang,
   progress,
   onOpen,
 }: {
   books: Book[];
-  text: Copy;
   lang: Lang;
   progress: ProgressMap;
   onOpen: (id: string) => void;
 }) {
-  const groups: { label: string; books: Book[] }[] = [];
-  for (const book of books) {
-    const label = seriesLine(book);
-    const last = groups[groups.length - 1];
-    if (last?.label === label) last.books.push(book);
-    else groups.push({ label, books: [book] });
-  }
   return (
-    <div className="flex w-full min-w-0 flex-col gap-6">
-      {groups.map((group) => (
-        <section key={group.label} className="flex w-full min-w-0 flex-col gap-3">
-          <Separator>{group.label}</Separator>
-          <div className="grid w-full min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
-            {group.books.map((book) => {
-              const fraction = bookFraction(book, progress);
-              return (
-                <Card key={book.id} tilt={false} className="w-full min-w-0 max-w-full gap-3 py-4">
-                  <CardContent className="flex min-w-0 gap-3">
-                    <Cover book={book} />
-                    <div className="min-w-0 flex-1">
-                      <CardDescription className="break-words">{seriesLine(book)}</CardDescription>
-                      <CardTitle className="mt-1 break-words text-[1.45rem]">{book.title}</CardTitle>
-                      <p className="mt-2 text-sm">{chapterCount(lang, book.chapters.length)}</p>
-                      {book.ebookName ? <p className="text-sm text-muted-foreground break-words">{text.ebook}</p> : null}
-                      {fraction != null ? <Progress className="mt-3" value={fraction * 100} /> : null}
-                    </div>
-                  </CardContent>
-                  <CardFooter className="min-w-0">
-                    <Button className="h-auto w-full min-w-0 max-w-full whitespace-normal text-center sm:w-auto" aria-label={book.title} onClick={() => onOpen(book.id)}>
-                      {text.openBook}
-                    </Button>
-                  </CardFooter>
-                </Card>
-              );
-            })}
-          </div>
-        </section>
-      ))}
-    </div>
+    <ul className="grid w-full min-w-0 grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4" data-cover-wall="">
+      {books.map((book) => {
+        const fraction = bookFraction(book, progress);
+        return (
+          <li key={book.id} className="min-w-0">
+            <button
+              type="button"
+              data-book-tile=""
+              aria-label={book.title}
+              className="shelf-press flex w-full min-w-0 flex-col gap-2 text-left"
+              onClick={() => onOpen(book.id)}
+            >
+              <Cover book={book} />
+              <span className="block w-full min-w-0">
+                <span className="block truncate text-sm">{book.seriesZh}</span>
+                <span className="block truncate font-hand text-sm text-muted-foreground">{chapterCount(lang, book.chapters.length)}</span>
+              </span>
+              {fraction != null ? <Progress size="sm" value={fraction * 100} /> : null}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -391,7 +472,9 @@ export function BookScreen({
         {text.backShelf}
       </Button>
       <div className="grid items-start gap-5 md:grid-cols-[11rem_1fr]">
-        <Cover book={book} />
+        <div className="w-36 md:w-full">
+          <Cover book={book} />
+        </div>
         <div className="flex min-w-0 flex-col gap-2">
           <p className="font-hand text-sm">{seriesLine(book)}</p>
           <h2 className="font-script text-4xl leading-none">{book.title}</h2>
@@ -540,7 +623,9 @@ export function PlayerScreen({
               <Cover book={book} shape="square" />
             </div>
           ) : (
-            <Cover book={book} />
+            <div className="w-32">
+              <Cover book={book} />
+            </div>
           )}
           <div className="min-w-0">
             <CardDescription className="break-words">{seriesLine(book)}</CardDescription>
@@ -692,8 +777,6 @@ export function MiniPlayer({
   paused,
   seconds,
   duration,
-  playbackMode = "continue",
-  onPlaybackMode,
   onToggle,
   onExpand,
 }: {
@@ -703,8 +786,6 @@ export function MiniPlayer({
   paused: boolean;
   seconds: number;
   duration: number;
-  playbackMode?: PlaybackMode;
-  onPlaybackMode?: (mode: PlaybackMode) => void;
   onToggle: () => void;
   onExpand: () => void;
 }) {
@@ -733,8 +814,7 @@ export function MiniPlayer({
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <Paper tilt={false} tape={false} shadow="card" stock="slip" className="relative w-full rounded-none px-3 pt-2 pb-2">
-        <PlaybackModeToggle mode={playbackMode} text={text} onMode={onPlaybackMode} />
-        <div className="ll-mini-track relative mt-2 flex items-center gap-3">
+        <div className="ll-mini-track relative flex items-center gap-3">
           <button
             type="button"
             data-mini-expand=""

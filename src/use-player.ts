@@ -318,6 +318,16 @@ export function usePlayer(
     arm(next.id, plan.chapterIndex, plan.seekSeconds, true);
   }
 
+  /** One press on 繼續聽: play the book from its saved spot, or pause it when it is already on. */
+  function continueBook(next: Book) {
+    if (cue?.bookId === next.id) {
+      void toggle();
+      return;
+    }
+    const plan = planPausedOpen(next, progressRef.current);
+    playPlanned(next.id, plan.chapterIndex, plan.seekSeconds);
+  }
+
   function armBook(next: Book, map: ProgressMap = progressRef.current) {
     const plan = planPausedOpen(next, map);
     arm(next.id, plan.chapterIndex, plan.seekSeconds);
@@ -424,6 +434,7 @@ export function usePlayer(
     arm,
     chooseChapter,
     resumeBook,
+    continueBook,
     play,
     pause,
     toggle,

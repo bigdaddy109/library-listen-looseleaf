@@ -362,6 +362,11 @@ export function App() {
               if (token) void loadFolder(token, folder);
             }}
             onOpen={openBook}
+            playingId={player.paused ? "" : (player.book?.id ?? "")}
+            onContinue={(id) => {
+              const next = books.find((book) => book.id === id);
+              if (next) player.continueBook(next);
+            }}
           />
         ) : null}
 
@@ -417,8 +422,6 @@ export function App() {
           paused={player.paused}
           seconds={player.seconds}
           duration={player.duration}
-          playbackMode={player.playbackMode}
-          onPlaybackMode={player.setPlaybackMode}
           onToggle={() => void player.toggle()}
           onExpand={() => setPlayerOpen(true)}
         />

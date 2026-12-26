@@ -39,6 +39,8 @@ export type Book = {
   coverFile: LibFile | null;
   coverUrl: string;
   ebookName: string | null;
+  /** Cover color, shared by every book in the series. */
+  tone?: CoverTone;
 };
 
 export type ChapterProgress = {
@@ -110,6 +112,51 @@ function spaceEnglish(value: string) {
     .replace(/([a-z])([A-Z])/g, "$1 $2")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+export const COVER_TONES = ["blue", "pink", "green", "orange", "lilac", "teal", "kraft", "yellow"] as const;
+export type CoverTone = (typeof COVER_TONES)[number];
+
+const ICON_TONES: Record<SeriesIconName, CoverTone> = {
+  hatchet: "kraft",
+  immune: "pink",
+  "middle-school": "blue",
+  "what-if": "green",
+  "what-if-2": "orange",
+};
+
+/** One color per series. No two series share one until the colors run out. */
+export function seriesTones(books: Pick<Book, "seriesFolder" | "seriesZh" | "seriesEn">[]): Map<string, CoverTone> {
+  const tones = new Map<string, CoverTone>();
+  const taken = new Set<CoverTone>();
+  const give = (folder: string, first: number) => {
+    const order = COVER_TONES.map((_, step) => COVER_TONES[(first + step) % COVER_TONES.length]!);
+    const tone = order.find((item) => !taken.has(item)) ?? order[0]!;
+    taken.add(tone);
+    tones.set(folder, tone);
+  };
+  const drawn = books.filter((book) => seriesIconName(book));
+  for (const book of [...drawn, ...books]) {
+    if (tones.has(book.seriesFolder)) continue;
+    const icon = seriesIconName(book);
+    let hash = 0;
+    for (const ch of book.seriesFolder) hash = (hash * 31 + (ch.codePointAt(0) ?? 0)) >>> 0;
+    give(book.seriesFolder, icon ? COVER_TONES.indexOf(ICON_TONES[icon]) : hash % COVER_TONES.length);
+  }
+  return tones;
+}
+
+/**
+ * What a cover says. The series is already told by its color and the caption,
+ * so `Middle School 01 First Day` becomes number 1 and `First Day`.
+ */
+export function coverText(book: Pick<Book, "title" | "seriesEn" | "seriesZh">): { volume: string; title: string } {
+  const title = book.title.trim();
+  const series = [book.seriesEn, book.seriesZh].find((name) => name && title.toLowerCase().startsWith(`${name.toLowerCase()} `));
+  const rest = series ? title.slice(series.length).trim() : title;
+  const numbered = rest.match(/^0*(\d{1,3})(?:[\s.:：、]+(.+))?$/);
+  if (!series || !numbered?.[1]) return { volume: "", title };
+  return { volume: numbered[1], title: numbered[2]?.trim() || title };
 }
 
 export type SeriesIconName = "hatchet" | "immune" | "middle-school" | "what-if" | "what-if-2";
@@ -365,9 +412,11 @@ export function buildLibrary(entries: Entry[]): Book[] {
     });
   }
 
-  return mergePartBooks(books).sort(
+  const shelf = mergePartBooks(books).sort(
     (a, b) => a.seriesZh.localeCompare(b.seriesZh, "zh-Hant") || a.title.localeCompare(b.title, "en"),
   );
+  const tones = seriesTones(shelf);
+  return shelf.map((book) => ({ ...book, tone: tones.get(book.seriesFolder) }));
 }
 
 export function resolveBookMedia(book: Book, base = "/"): Book {
@@ -530,9 +579,8 @@ export function planChapterChoice(
 export type PlayerRoute = "shelf" | "book" | "player";
 
 /**
- * The mini player, including the repeat / continue toggle, is on screen as soon
- * as a book is open, even while it is still paused. After playback has started
- * it stays up on the shelf too. The full-screen player and the expanded sheet
+ * The mini player is on screen as soon as a book is open, even while it is still
+ * paused. After playback has started it stays up on the shelf too. The full-screen player and the expanded sheet
  * replace it.
  */
 export function miniPlayerVisible(input: {

@@ -143,8 +143,55 @@ test("pressing a chapter after the token ran out renews it and lands on the play
   await expect.poll(async () => (await sound(page)).at, { timeout: 20_000 }).toBeGreaterThan(1);
 });
 
+test("one press on continue plays from the saved spot, and the book stays on the shelf page", async ({ page }) => {
+  await signIn(page);
+  await openBook(page);
+  await chapter(page, "The Crash").click();
+  await expect.poll(async () => (await sound(page)).at, { timeout: 20_000 }).toBeGreaterThan(2);
+  const mini = page.locator("[data-mini-player]");
+  await mini.getByRole("button", { name: "暫停", exact: true }).click();
+  const saved = (await sound(page)).at;
+  await page.goto(HOME);
+  await page.reload();
+  await expect(shelf(page)).toBeVisible();
+  expect((await sound(page)).paused).toBe(true);
+
+  await page.getByRole("button", { name: "繼續聽 Hatchet" }).click();
+  await expect.poll(async () => (await sound(page)).at, { timeout: 20_000 }).toBeGreaterThan(saved);
+  expect((await sound(page)).paused).toBe(false);
+  await expect(page.locator('[data-screen="shelf"]')).toBeVisible();
+  await expect(mini).toContainText("The Crash");
+  await expect(mini.getByRole("radio")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "暫停 Hatchet" }).click();
+  await expect.poll(async () => (await sound(page)).paused).toBe(true);
+  await mini.getByRole("button", { name: "展開播放器" }).click();
+  await expect(page.locator("[data-player-sheet]").getByRole("radio")).toHaveCount(2);
+});
+
+test("continue renews the sign-in when the token ran out", async ({ page }) => {
+  await google(page, { expiresIn: 62 });
+  await signIn(page);
+  await openBook(page);
+  await chapter(page, "The Crash").click();
+  await expect.poll(async () => (await sound(page)).at, { timeout: 20_000 }).toBeGreaterThan(1);
+  await page.locator("[data-mini-player]").getByRole("button", { name: "暫停", exact: true }).click();
+  await page.getByRole("button", { name: "回書架" }).click();
+  await page.waitForTimeout(2500);
+  await google(page, { expiresIn: 3600, endTokens: true });
+  const before = (await google(page)).asked.length;
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 0)));
+  await page.getByRole("button", { name: "繼續聽 Hatchet" }).click();
+  await expect(page).toHaveURL(/#\/player\//, { timeout: 15_000 });
+  await expect(page.locator('[data-screen="player"]')).toContainText("The Crash");
+  const { asked } = await google(page);
+  expect(asked.length).toBeGreaterThan(before);
+  expect(asked.at(-1)?.prompt).toBe("none");
+});
+
 test("signing out forgets the account and does not come back by itself", async ({ page }) => {
   await signIn(page);
+  await page.getByRole("button", { name: "選單" }).click();
   await page.getByRole("button", { name: "登出" }).click();
   await expect(page.getByRole("button", { name: SIGN_IN })).toBeVisible();
   const before = (await google(page)).asked.length;

@@ -3,6 +3,8 @@ import { copy } from "./i18n";
 import {
   applyProgress,
   buildLibrary,
+  COVER_TONES,
+  coverText,
   miniPlayerVisible,
   planChapterChoice,
   planPausedOpen,
@@ -302,5 +304,31 @@ describe("open paused", () => {
     );
     expect(drive.chapters[0].url).toContain("/drive-media/abc");
     expect(drive.coverUrl).toContain("/drive-media/cov");
+  });
+});
+
+describe("covers", () => {
+  it("gives every series its own color and every book in it the same one", () => {
+    const names = ["甲-Alpha", "乙-Beta", "丙-Gamma", "丁-Delta", "手斧男孩-Hatchet", "上學不容易-Middle-School"];
+    const books = buildLibrary(names.flatMap((name) => [1, 2].map((n) => entry(`Library/${name}/listen/Book 0${n} - Title/01.mp3`))));
+    const bySeries = new Map(names.map((name) => [name, new Set(books.filter((book) => book.seriesFolder === name).map((book) => book.tone))]));
+    expect([...bySeries.values()].every((tones) => tones.size === 1)).toBe(true);
+    expect(new Set(books.map((book) => book.tone)).size).toBe(names.length);
+    expect(books.find((book) => book.seriesEn === "Hatchet")?.tone).toBe("kraft");
+  });
+
+  it("reuses colors only after they run out", () => {
+    const many = Array.from({ length: COVER_TONES.length + 3 }, (_, n) => entry(`Library/Series ${n}x/listen/Book/01.mp3`));
+    const tones = buildLibrary(many).map((book) => book.tone);
+    expect(tones.every(Boolean)).toBe(true);
+    expect(new Set(tones).size).toBe(COVER_TONES.length);
+  });
+
+  it("puts the number and the book's own title on the cover", () => {
+    const series = { seriesZh: "上學不容易", seriesEn: "Middle School" };
+    expect(coverText({ ...series, title: "Middle School 01 First Day" })).toEqual({ volume: "1", title: "First Day" });
+    expect(coverText({ ...series, title: "Middle School 12" })).toEqual({ volume: "12", title: "Middle School 12" });
+    expect(coverText({ ...series, title: "Another Story" })).toEqual({ volume: "", title: "Another Story" });
+    expect(coverText({ seriesZh: "What If 2", seriesEn: "What If 2", title: "What If 2" })).toEqual({ volume: "", title: "What If 2" });
   });
 });

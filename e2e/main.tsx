@@ -156,6 +156,7 @@ function Harness() {
           onSignIn={() => undefined}
           onPickFolder={() => undefined}
           onOpen={() => undefined}
+          onContinue={() => undefined}
         />
       </Frame>
     </InkProvider>
