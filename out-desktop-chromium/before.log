@@ -1,0 +1,6 @@
+
+Running 1 test using 1 worker
+
+  ✓  1 [desktop-chromium] › e2e/signin/screens.spec.ts:16:1 › screens (6.1s)
+
+  1 passed (6.9s)

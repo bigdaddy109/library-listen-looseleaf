@@ -1,0 +1,6 @@
+
+Running 1 test using 1 worker
+
+  ✓  1 [iphone-webkit] › e2e/signin/screens.spec.ts:16:1 › screens (30.6s)
+
+  1 passed (1.0m)

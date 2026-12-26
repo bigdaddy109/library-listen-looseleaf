@@ -1,0 +1,14 @@
+
+Running 9 tests using 2 workers
+
+  ✓  1 [chromium] › e2e/shelf-layout.spec.ts:9:7 › signed-in shelf › en at 350px (1.9s)
+  ✓  2 [chromium] › e2e/shelf-layout.spec.ts:9:7 › signed-in shelf › en at 320px (2.0s)
+  ✓  3 [chromium] › e2e/shelf-layout.spec.ts:9:7 › signed-in shelf › en at 375px (1.5s)
+  ✓  4 [chromium] › e2e/shelf-layout.spec.ts:9:7 › signed-in shelf › en at 1024px (2.0s)
+  ✓  5 [chromium] › e2e/shelf-layout.spec.ts:9:7 › signed-in shelf › zh-TW at 320px (1.5s)
+  ✓  6 [chromium] › e2e/shelf-layout.spec.ts:9:7 › signed-in shelf › zh-TW at 350px (1.5s)
+  ✓  7 [chromium] › e2e/shelf-layout.spec.ts:9:7 › signed-in shelf › zh-TW at 375px (1.6s)
+  ✓  8 [chromium] › e2e/shelf-layout.spec.ts:9:7 › signed-in shelf › zh-TW at 1024px (2.1s)
+  ✓  9 [chromium] › e2e/shelf-layout.spec.ts:147:1 › the menu holds the language and signing out (1.5s)
+
+  9 passed (10.0s)

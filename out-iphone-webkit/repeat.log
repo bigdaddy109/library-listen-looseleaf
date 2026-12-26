@@ -1,0 +1,85 @@
+
+Running 48 tests using 1 worker
+
+  ✓   1 [iphone-webkit] › e2e/signin/signin.spec.ts:164:1 › one press on continue plays from the saved spot, and the shelf stays (5.9s)
+  ✓   2 [iphone-webkit] › e2e/signin/signin.spec.ts:219:3 › the saved spot is kept when the length of the file comes late (5.0s)
+  ✓   3 [iphone-webkit] › e2e/signin/signin.spec.ts:219:3 › the saved spot is kept when the length of the file never comes on the first load (6.0s)
+  ✓   4 [iphone-webkit] › e2e/signin/signin.spec.ts:235:1 › continue renews the sign-in when the token ran out (7.1s)
+  ✓   5 [iphone-webkit] › e2e/signin/signin.spec.ts:164:1 › one press on continue plays from the saved spot, and the shelf stays (5.9s)
+  ✓   6 [iphone-webkit] › e2e/signin/signin.spec.ts:219:3 › the saved spot is kept when the length of the file comes late (4.8s)
+  ✓   7 [iphone-webkit] › e2e/signin/signin.spec.ts:219:3 › the saved spot is kept when the length of the file never comes on the first load (5.9s)
+  ✓   8 [iphone-webkit] › e2e/signin/signin.spec.ts:235:1 › continue renews the sign-in when the token ran out (7.1s)
+  ✓   9 [iphone-webkit] › e2e/signin/signin.spec.ts:164:1 › one press on continue plays from the saved spot, and the shelf stays (6.0s)
+  ✓  10 [iphone-webkit] › e2e/signin/signin.spec.ts:219:3 › the saved spot is kept when the length of the file comes late (4.8s)
+  ✓  11 [iphone-webkit] › e2e/signin/signin.spec.ts:219:3 › the saved spot is kept when the length of the file never comes on the first load (5.7s)
+  ✓  12 [iphone-webkit] › e2e/signin/signin.spec.ts:235:1 › continue renews the sign-in when the token ran out (7.0s)
+  ✓  13 [iphone-webkit] › e2e/signin/signin.spec.ts:164:1 › one press on continue plays from the saved spot, and the shelf stays (5.9s)
+  ✓  14 [iphone-webkit] › e2e/signin/signin.spec.ts:219:3 › the saved spot is kept when the length of the file comes late (4.9s)
+  ✓  15 [iphone-webkit] › e2e/signin/signin.spec.ts:219:3 › the saved spot is kept when the length of the file never comes on the first load (5.7s)
+  ✓  16 [iphone-webkit] › e2e/signin/signin.spec.ts:235:1 › continue renews the sign-in when the token ran out (7.1s)
+  ✓  17 [iphone-webkit] › e2e/signin/signin.spec.ts:164:1 › one press on continue plays from the saved spot, and the shelf stays (5.9s)
+  ✓  18 [iphone-webkit] › e2e/signin/signin.spec.ts:219:3 › the saved spot is kept when the length of the file comes late (4.8s)
+  ✓  19 [iphone-webkit] › e2e/signin/signin.spec.ts:219:3 › the saved spot is kept when the length of the file never comes on the first load (5.8s)
+  ✓  20 [iphone-webkit] › e2e/signin/signin.spec.ts:235:1 › continue renews the sign-in when the token ran out (7.0s)
+  ✓  21 [iphone-webkit] › e2e/signin/signin.spec.ts:164:1 › one press on continue plays from the saved spot, and the shelf stays (6.0s)
+  ✓  22 [iphone-webkit] › e2e/signin/signin.spec.ts:219:3 › the saved spot is kept when the length of the file comes late (5.0s)
+  ✓  23 [iphone-webkit] › e2e/signin/signin.spec.ts:219:3 › the saved spot is kept when the length of the file never comes on the first load (5.8s)
+  ✘  24 [iphone-webkit] › e2e/signin/signin.spec.ts:235:1 › continue renews the sign-in when the token ran out (23.2s)
+  ✓  25 [iphone-webkit] › e2e/signin/signin.spec.ts:164:1 › one press on continue plays from the saved spot, and the shelf stays (6.0s)
+  ✓  26 [iphone-webkit] › e2e/signin/signin.spec.ts:219:3 › the saved spot is kept when the length of the file comes late (5.1s)
+  ✓  27 [iphone-webkit] › e2e/signin/signin.spec.ts:219:3 › the saved spot is kept when the length of the file never comes on the first load (5.9s)
+  ✓  28 [iphone-webkit] › e2e/signin/signin.spec.ts:235:1 › continue renews the sign-in when the token ran out (9.0s)
+  ✓  29 [iphone-webkit] › e2e/signin/signin.spec.ts:164:1 › one press on continue plays from the saved spot, and the shelf stays (5.9s)
+  ✓  30 [iphone-webkit] › e2e/signin/signin.spec.ts:219:3 › the saved spot is kept when the length of the file comes late (4.9s)
+  ✓  31 [iphone-webkit] › e2e/signin/signin.spec.ts:219:3 › the saved spot is kept when the length of the file never comes on the first load (5.8s)
+  ✓  32 [iphone-webkit] › e2e/signin/signin.spec.ts:235:1 › continue renews the sign-in when the token ran out (7.1s)
+  ✓  33 [iphone-webkit] › e2e/signin/signin.spec.ts:164:1 › one press on continue plays from the saved spot, and the shelf stays (7.1s)
+  ✓  34 [iphone-webkit] › e2e/signin/signin.spec.ts:219:3 › the saved spot is kept when the length of the file comes late (4.9s)
+  ✓  35 [iphone-webkit] › e2e/signin/signin.spec.ts:219:3 › the saved spot is kept when the length of the file never comes on the first load (5.9s)
+  ✓  36 [iphone-webkit] › e2e/signin/signin.spec.ts:235:1 › continue renews the sign-in when the token ran out (7.1s)
+  ✓  37 [iphone-webkit] › e2e/signin/signin.spec.ts:164:1 › one press on continue plays from the saved spot, and the shelf stays (5.8s)
+  ✓  38 [iphone-webkit] › e2e/signin/signin.spec.ts:219:3 › the saved spot is kept when the length of the file comes late (4.9s)
+  ✓  39 [iphone-webkit] › e2e/signin/signin.spec.ts:219:3 › the saved spot is kept when the length of the file never comes on the first load (5.7s)
+  ✓  40 [iphone-webkit] › e2e/signin/signin.spec.ts:235:1 › continue renews the sign-in when the token ran out (7.1s)
+  ✓  41 [iphone-webkit] › e2e/signin/signin.spec.ts:164:1 › one press on continue plays from the saved spot, and the shelf stays (6.0s)
+  ✓  42 [iphone-webkit] › e2e/signin/signin.spec.ts:219:3 › the saved spot is kept when the length of the file comes late (4.8s)
+  ✓  43 [iphone-webkit] › e2e/signin/signin.spec.ts:219:3 › the saved spot is kept when the length of the file never comes on the first load (5.9s)
+  ✓  44 [iphone-webkit] › e2e/signin/signin.spec.ts:235:1 › continue renews the sign-in when the token ran out (7.1s)
+  ✓  45 [iphone-webkit] › e2e/signin/signin.spec.ts:164:1 › one press on continue plays from the saved spot, and the shelf stays (7.1s)
+  ✓  46 [iphone-webkit] › e2e/signin/signin.spec.ts:219:3 › the saved spot is kept when the length of the file comes late (5.0s)
+  ✓  47 [iphone-webkit] › e2e/signin/signin.spec.ts:219:3 › the saved spot is kept when the length of the file never comes on the first load (5.8s)
+  ✓  48 [iphone-webkit] › e2e/signin/signin.spec.ts:235:1 › continue renews the sign-in when the token ran out (7.1s)
+
+
+  1) [iphone-webkit] › e2e/signin/signin.spec.ts:235:1 › continue renews the sign-in when the token ran out 
+
+    Error: expect(received).toBeGreaterThan(expected)
+
+    Expected: > 9
+    Received:   8.003106933
+
+    Call Log:
+    - Timeout 20000ms exceeded while waiting on the predicate
+
+      249 |     if (await play.isVisible()) await play.click({ timeout: 1000 });
+      250 |     expect((await sound(page)).at).toBeGreaterThan(9);
+    > 251 |   }).toPass({ timeout: 20_000, intervals: [2000] });
+          |      ^
+      252 | });
+      253 |
+      254 | test("signing out forgets the account and does not come back by itself", async ({ page }) => {
+        at /home/runner/work/library-listen-looseleaf/library-listen-looseleaf/e2e/signin/signin.spec.ts:251:6
+
+    Error Context: test-results/signin-continue-renews-the-sign-in-when-the-token-ran-out-iphone-webkit-repeat5/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/signin-continue-renews-the-sign-in-when-the-token-ran-out-iphone-webkit-repeat5/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/signin-continue-renews-the-sign-in-when-the-token-ran-out-iphone-webkit-repeat5/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [iphone-webkit] › e2e/signin/signin.spec.ts:235:1 › continue renews the sign-in when the token ran out 
+  47 passed (5.2m)

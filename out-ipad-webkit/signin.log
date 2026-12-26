@@ -1,0 +1,51 @@
+
+Running 13 tests using 1 worker
+
+  ✓   1 [ipad-webkit] › e2e/signin/signin.spec.ts:35:1 › one sign-in survives a reload and a new visit, in the same place (5.4s)
+  ✓   2 [ipad-webkit] › e2e/signin/signin.spec.ts:59:1 › a first visit stays on the demo shelf and does not go to Google (1.2s)
+  ✓   3 [ipad-webkit] › e2e/signin/signin.spec.ts:66:1 › when Google wants a click it asks once, and the click goes back to the book (5.7s)
+  ✓   4 [ipad-webkit] › e2e/signin/signin.spec.ts:80:1 › the worker gets the token back after the browser stopped it (2.4s)
+  ✓   5 [ipad-webkit] › e2e/signin/signin.spec.ts:114:1 › playback goes on into the next chapter after the token ran out (32.1s)
+  ✓   6 [ipad-webkit] › e2e/signin/signin.spec.ts:125:1 › a private window plays on after the token ran out too (32.2s)
+  ✘   7 [ipad-webkit] › e2e/signin/signin.spec.ts:130:1 › pressing a chapter after the token ran out renews it and lands on the player (25.1s)
+  ✓   8 [ipad-webkit] › e2e/signin/signin.spec.ts:130:1 › pressing a chapter after the token ran out renews it and lands on the player (retry #1) (7.8s)
+  ✓   9 [ipad-webkit] › e2e/signin/signin.spec.ts:164:1 › one press on continue plays from the saved spot, and the shelf stays (6.3s)
+  ✓  10 [ipad-webkit] › e2e/signin/signin.spec.ts:219:3 › the saved spot is kept when the length of the file comes late (5.2s)
+  ✓  11 [ipad-webkit] › e2e/signin/signin.spec.ts:219:3 › the saved spot is kept when the length of the file never comes on the first load (6.2s)
+  ✓  12 [ipad-webkit] › e2e/signin/signin.spec.ts:235:1 › continue renews the sign-in when the token ran out (7.1s)
+  ✓  13 [ipad-webkit] › e2e/signin/signin.spec.ts:254:1 › signing out forgets the account and does not come back by itself (4.3s)
+  ✓  14 [ipad-webkit] › e2e/signin/signin.spec.ts:266:1 › the home screen gets a picture and a short name (790ms)
+
+
+  1) [ipad-webkit] › e2e/signin/signin.spec.ts:130:1 › pressing a chapter after the token ran out renews it and lands on the player 
+
+    Error: expect(received).toBeGreaterThan(expected)
+
+    Expected: > 1
+    Received:   0.002013041
+
+    Call Log:
+    - Timeout 20000ms exceeded while waiting on the predicate
+
+      141 |   expect(asked.at(-1)?.prompt).toBe("none");
+      142 |   if ((await sound(page)).paused) await page.getByRole("button", { name: "播放", exact: true }).first().click();
+    > 143 |   await expect.poll(async () => (await sound(page)).at, { timeout: 20_000 }).toBeGreaterThan(1);
+          |                                                                              ^
+      144 | });
+      145 |
+      146 | const SAVED = {
+        at /home/runner/work/library-listen-looseleaf/library-listen-looseleaf/e2e/signin/signin.spec.ts:143:78
+
+    Error Context: test-results/signin-pressing-a-chapter--9a99a--it-and-lands-on-the-player-ipad-webkit/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/signin-pressing-a-chapter--9a99a--it-and-lands-on-the-player-ipad-webkit/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/signin-pressing-a-chapter--9a99a--it-and-lands-on-the-player-ipad-webkit/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 flaky
+    [ipad-webkit] › e2e/signin/signin.spec.ts:130:1 › pressing a chapter after the token ran out renews it and lands on the player 
+  12 passed (2.4m)
