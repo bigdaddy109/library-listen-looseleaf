@@ -34,7 +34,7 @@ test("screens", async ({ page }, info) => {
   await page.getByRole("button", { name: "選單" }).click();
   await shot("menu");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "繼續聽 Hatchet" }).click();
+  await page.getByRole("button", { name: "繼續聽 Hatchet", exact: true }).click();
   await expect(page.locator("[data-mini-player]")).toBeVisible();
   await page.waitForTimeout(1500);
   await shot("shelf-playing");
