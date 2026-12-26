@@ -156,7 +156,7 @@ test("one press on continue plays from the saved spot, and the book stays on the
   await expect(shelf(page)).toBeVisible();
   expect((await sound(page)).paused).toBe(true);
 
-  await page.getByRole("button", { name: "繼續聽 Hatchet" }).click();
+  await page.getByRole("button", { name: "繼續聽 Hatchet", exact: true }).click();
   await expect.poll(async () => (await sound(page)).at, { timeout: 20_000 }).toBeGreaterThan(saved);
   expect((await sound(page)).paused).toBe(false);
   await expect(page.locator('[data-screen="shelf"]')).toBeVisible();
@@ -180,8 +180,7 @@ test("continue renews the sign-in when the token ran out", async ({ page }) => {
   await page.waitForTimeout(2500);
   await google(page, { expiresIn: 3600, endTokens: true });
   const before = (await google(page)).asked.length;
-  await page.evaluate(() => new Promise((done) => setTimeout(done, 0)));
-  await page.getByRole("button", { name: "繼續聽 Hatchet" }).click();
+  await page.getByRole("button", { name: "繼續聽 Hatchet", exact: true }).click();
   await expect(page).toHaveURL(/#\/player\//, { timeout: 15_000 });
   await expect(page.locator('[data-screen="player"]')).toContainText("The Crash");
   const { asked } = await google(page);
