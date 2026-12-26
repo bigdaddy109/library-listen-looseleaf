@@ -39,7 +39,7 @@ test("screens", async ({ page }, info) => {
   await page.waitForTimeout(1500);
   await shot("shelf-playing");
   await page.getByRole("button", { name: "展開播放器" }).click();
-  await page.waitForTimeout(500);
+  await expect.poll(async () => (await page.locator("[data-player-sheet]").boundingBox())?.y).toBe(0);
   await shot("player");
   await page.getByRole("button", { name: "收合播放器" }).click();
   await page.waitForTimeout(500);
