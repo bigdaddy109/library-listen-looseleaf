@@ -167,6 +167,7 @@ test("one press on continue plays from the saved spot, and the shelf stays", asy
   expect((await sound(page)).paused).toBe(true);
   await resume(page).click();
   await expect.poll(async () => (await sound(page)).at, { timeout: 20_000 }).toBeGreaterThan(9);
+  expect(await savedSpot(page)).toBeGreaterThanOrEqual(8);
   expect(await sound(page)).toMatchObject({ paused: false, error: 0 });
   await expect(page.locator('[data-screen="shelf"]')).toBeVisible();
   const mini = page.locator("[data-mini-player]");
@@ -182,6 +183,54 @@ test("one press on continue plays from the saved spot, and the shelf stays", asy
   await mini.getByRole("button", { name: "展開播放器" }).click();
   await expect(page.locator("[data-player-sheet]").getByRole("radio")).toHaveCount(2);
 });
+
+/** What Safari sometimes does: the file is ready, its length is 0, and a jump lands on 0. */
+async function lengthComesLate(page: Page, everOnFirstLoad: boolean) {
+  await page.addInitScript((ever) => {
+    const media = HTMLMediaElement.prototype;
+    const duration = Object.getOwnPropertyDescriptor(media, "duration")!;
+    const time = Object.getOwnPropertyDescriptor(media, "currentTime")!;
+    let loads = 0;
+    let known = false;
+    document.addEventListener("loadstart", () => void (known = ++loads > 1 && ever ? true : false), true);
+    document.addEventListener(
+      "loadedmetadata",
+      (event) => {
+        if (ever) return;
+        setTimeout(() => {
+          known = true;
+          event.target?.dispatchEvent(new Event("durationchange"));
+        }, 400);
+      },
+      true,
+    );
+    Object.defineProperty(media, "duration", { get() { return known ? duration.get!.call(this) : 0; } });
+    Object.defineProperty(media, "currentTime", {
+      get() { return time.get!.call(this); },
+      set(value) { time.set!.call(this, known ? value : 0); },
+    });
+  }, everOnFirstLoad);
+}
+
+const savedSpot = (page: Page) =>
+  page.evaluate(() => JSON.parse(localStorage.getItem("librarylisten.v2.progress") ?? "{}")["hatchet/hatchet"].positionSeconds as number);
+
+for (const [name, never] of [["comes late", false], ["never comes on the first load", true]] as const) {
+  test(`the saved spot is kept when the length of the file ${name}`, async ({ page }) => {
+    await lengthComesLate(page, never);
+    await stoppedEarlier(page);
+    await signIn(page);
+    await resume(page).click();
+    const spots: number[] = [];
+    await expect
+      .poll(async () => {
+        spots.push(await savedSpot(page));
+        return (await sound(page)).at;
+      }, { timeout: 20_000, intervals: [100] })
+      .toBeGreaterThan(9.5);
+    expect(Math.min(...spots)).toBeGreaterThanOrEqual(8);
+  });
+}
 
 test("continue renews the sign-in when the token ran out", async ({ page }) => {
   await stoppedEarlier(page);
