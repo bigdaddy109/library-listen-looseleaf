@@ -36,12 +36,19 @@ async function chapterAudio(seconds) {
 const audio = await chapterAudio(25);
 const folder = (id, name) => ({ id, name, mimeType: "application/vnd.google-apps.folder" });
 const mp3 = (id, name) => ({ id, name, mimeType: "audio/mpeg", size: String(audio.length) });
-const TREE = {
-  library: [folder("series", "手斧男孩-Hatchet")],
-  series: [folder("listen", "listen")],
-  listen: [folder("book", "Hatchet")],
-  book: [mp3("one", "01 - The Lake.mp3"), mp3("two", "02 - The Crash.mp3"), mp3("three", "03 - The Shelter.mp3")],
-};
+const TREE = { library: [] };
+const SHELF = [
+  ["上學不容易-Middle-School", ["Middle School 01 - First Day", "Middle School 02 - Get Me Out"], ["01 - First Bell.mp3", "02 - The Cafeteria.mp3", "03 - Detention.mp3"]],
+  ["手斧男孩-Hatchet", ["Hatchet", "The River"], ["01 - The Lake.mp3", "02 - The Crash.mp3", "03 - The Shelter.mp3", "04 - Fire.mp3", "05 - The Moose.mp3"]],
+  ["Immune", ["Immune-Part01", "Immune-Part02"], ["Part01.mp3"]],
+  ["門羅-What-If", ["What If", "How To"], ["01 - Global Windstorm.mp3", "02 - Relativistic Baseball.mp3"]],
+];
+SHELF.forEach(([series, books, chapters], a) => {
+  TREE.library.push(folder(`s${a}`, series));
+  TREE[`s${a}`] = [folder(`l${a}`, "listen")];
+  TREE[`l${a}`] = books.map((name, b) => folder(`b${a}-${b}`, name));
+  books.forEach((_, b) => (TREE[`b${a}-${b}`] = chapters.map((name, c) => mp3(`f${a}-${b}-${c}`, name))));
+});
 
 let google;
 function reset() {

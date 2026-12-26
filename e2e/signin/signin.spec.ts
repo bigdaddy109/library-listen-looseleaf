@@ -1,155 +1,23 @@
-import { expect, test, type Page } from "@playwright/test";
-
-const HOME = "/library-listen-looseleaf/";
-const SIGN_IN = "用 Google 登入";
-
-type Log = { asked: { prompt: string | null; hint: string | null }[]; media: { id: string; ok: boolean }[] };
-
-async function google(page: Page, want: Record<string, unknown> = {}) {
-  const res = await page.request.post("/fake/control", { data: want });
-  return (await res.json()) as Log;
+import { test, type Page } from "@playwright/test";
+async function shot(page: Page, name: string, fullPage = false) {
+  await page.waitForTimeout(700);
+  const data = (await page.screenshot({ type: "jpeg", quality: 60, fullPage, scale: "css" })).toString("base64");
+  for (let i = 0; i < data.length; i += 4000) console.log(`SHOT ${name} ${data.slice(i, i + 4000)}`);
 }
-
-const shelf = (page: Page) => page.getByText("你的 Library", { exact: true });
-const openBook = (page: Page) => page.getByRole("button", { name: "Hatchet", exact: true }).last().click();
-const chapter = (page: Page, name: string) => page.getByRole("button", { name: new RegExp(name) }).first();
-
-const sound = (page: Page) =>
-  page.evaluate(() => {
-    const el = document.querySelector("audio");
-    return { src: el?.src ?? "", at: el?.currentTime ?? 0, paused: el?.paused ?? true, error: el?.error?.code ?? 0 };
-  });
-
-async function signIn(page: Page) {
-  await page.goto(HOME);
-  await page.getByRole("button", { name: SIGN_IN }).click();
-  await expect(shelf(page)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Hatchet", exact: true }).last()).toBeVisible();
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("librarylisten.v2.account"))).toBe("reader@example.com");
-}
-
-test.beforeEach(async ({ page }) => {
-  await google(page, { reset: true });
-});
-
-test("one sign-in survives a reload and a new visit, in the same place", async ({ page, context }) => {
-  await signIn(page);
-  await openBook(page);
-  await expect(chapter(page, "The Lake")).toBeVisible();
-  await page.reload();
-  await expect(chapter(page, "The Lake")).toBeVisible();
-  await expect(page).toHaveURL(/#\/book\//);
-  const { asked } = await google(page);
-  expect(asked).toEqual([
-    { prompt: "select_account", hint: null },
-    { prompt: "none", hint: "reader@example.com" },
-  ]);
-
-  const kept = await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }));
-  expect(kept).not.toContain("secret-");
-  expect(page.url()).not.toContain("secret-");
-
-  const later = await context.newPage();
-  await page.close();
-  await later.goto(HOME);
-  await expect(shelf(later)).toBeVisible();
-  await expect(later.getByRole("button", { name: SIGN_IN })).toHaveCount(0);
-});
-
-test("a first visit stays on the demo shelf and does not go to Google", async ({ page }) => {
-  await page.goto(HOME);
-  await expect(page.getByRole("button", { name: SIGN_IN })).toBeVisible();
-  await page.waitForTimeout(500);
-  expect((await google(page)).asked).toEqual([]);
-});
-
-test("when Google wants a click it asks once, and the click goes back to the book", async ({ page }) => {
-  await signIn(page);
-  await openBook(page);
-  await expect(chapter(page, "The Lake")).toBeVisible();
-  await google(page, { signedIn: false });
-  await page.reload();
-  await expect(page.getByText("Google 要你再登入一次")).toBeVisible();
-  await page.waitForTimeout(1500);
-  expect((await google(page)).asked).toHaveLength(2);
-  await page.getByRole("button", { name: SIGN_IN }).first().click();
-  await expect(chapter(page, "The Lake")).toBeVisible();
-  await expect(page).toHaveURL(/#\/book\//);
-});
-
-test("the worker gets the token back after the browser stopped it", async ({ page }) => {
-  await signIn(page);
-  const status = await page.evaluate(async () => {
-    const worker = navigator.serviceWorker.controller;
-    worker?.postMessage({ type: "librarylisten-token", token: "" });
-    const res = await fetch("drive-media/one?name=01.mp3", { headers: { Range: "bytes=0-9" } });
-    return [res.status, (await res.arrayBuffer()).byteLength];
-  });
-  expect(status).toEqual([206, 10]);
-});
-
-async function listenPastTheToken(page: Page) {
-  page.on("console", (message) => {
-    if (message.type() === "warning") console.log(message.text());
-  });
-  await google(page, { reset: true, expiresIn: 100 });
-  await page.addInitScript(() => localStorage.setItem("librarylisten.v2.playbackMode", "continue"));
-  await signIn(page);
-  await openBook(page);
-  await chapter(page, "The Lake").click();
-  await expect.poll(async () => (await sound(page)).at, { timeout: 20_000 }).toBeGreaterThan(1);
-  await expect.poll(async () => (await sound(page)).src, { timeout: 20_000 }).toContain("blob:");
-  /* The change-over keeps the place. It happens about ten seconds in. */
-  await expect.poll(async () => (await sound(page)).at, { timeout: 5_000 }).toBeGreaterThan(5);
-
-  await google(page, { signedIn: false, endTokens: true });
-  await expect(page.getByRole("button", { name: /2\. The Crash/ })).toHaveAttribute("data-variant", "default", { timeout: 40_000 });
-  const start = (await sound(page)).at;
-  await expect.poll(async () => (await sound(page)).at, { timeout: 20_000 }).toBeGreaterThan(start + 1);
-  const now = await sound(page);
-  expect(now).toMatchObject({ paused: false, error: 0 });
-  expect(now.src).toContain("blob:");
-}
-
-test("playback goes on into the next chapter after the token ran out", async ({ playwright, browserName }, info) => {
+test("look", async ({ page }) => {
   test.setTimeout(120_000);
-  const { defaultBrowserType: _, ...device } = info.project.use as Record<string, unknown>;
-  const context = await playwright[browserName].launchPersistentContext(info.outputPath("profile"), device);
-  try {
-    await listenPastTheToken(context.pages()[0] ?? (await context.newPage()));
-  } finally {
-    await context.close();
-  }
-});
-
-test("a private window plays on after the token ran out too", async ({ page }) => {
-  test.setTimeout(120_000);
-  await listenPastTheToken(page);
-});
-
-test("pressing a chapter after the token ran out renews it and lands on the player", async ({ page }) => {
-  await google(page, { expiresIn: 62 });
-  await signIn(page);
-  await openBook(page);
-  await expect(chapter(page, "The Crash")).toBeVisible();
-  await page.waitForTimeout(2500);
-  await google(page, { expiresIn: 3600, endTokens: true });
-  await chapter(page, "The Crash").click();
-  await expect(page).toHaveURL(/#\/player\//);
-  await expect(page.locator('[data-screen="player"]')).toContainText("The Crash");
-  const { asked } = await google(page);
-  expect(asked.at(-1)?.prompt).toBe("none");
-  if ((await sound(page)).paused) await page.getByRole("button", { name: "播放", exact: true }).first().click();
-  await expect.poll(async () => (await sound(page)).at, { timeout: 20_000 }).toBeGreaterThan(1);
-});
-
-test("signing out forgets the account and does not come back by itself", async ({ page }) => {
-  await signIn(page);
-  await page.getByRole("button", { name: "登出" }).click();
-  await expect(page.getByRole("button", { name: SIGN_IN })).toBeVisible();
-  const before = (await google(page)).asked.length;
-  await page.reload();
-  await expect(page.getByRole("button", { name: SIGN_IN })).toBeVisible();
-  await page.waitForTimeout(500);
-  expect((await google(page)).asked).toHaveLength(before);
+  await page.goto("/library-listen-looseleaf/");
+  await page.getByRole("button", { name: "用 Google 登入" }).click();
+  await page.getByRole("button", { name: "Hatchet", exact: true }).last().waitFor();
+  await page.getByRole("button", { name: "Hatchet", exact: true }).last().click();
+  await page.getByRole("button", { name: /The Lake/ }).first().click();
+  await page.waitForTimeout(4000);
+  await shot(page, "book");
+  await page.locator("[data-mini-expand]").click();
+  await shot(page, "player");
+  await page.getByRole("button", { name: "暫停", exact: true }).last().click();
+  await page.getByRole("button", { name: "收合播放器" }).click();
+  await page.getByRole("button", { name: "回書架" }).first().click();
+  await shot(page, "shelf");
+  await shot(page, "shelffull", true);
 });

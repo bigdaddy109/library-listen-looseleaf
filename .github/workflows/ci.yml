@@ -1,53 +1,16 @@
 name: check
-
 on:
   push:
-  pull_request:
-
+    branches: [claude/look-tmp]
 jobs:
-  check:
+  look:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-      - name: Install
-        run: npm ci
-      - name: Unit tests
-        run: npm test
-      - name: Typecheck and production build
-        run: npm run build
-        env:
-          GITHUB_PAGES: "true"
-      - name: Install browser for shelf layout
-        run: npx playwright install --with-deps chromium
-      - name: Shelf layout at 320 and 375
-        run: npm run test:shelf
-
-  signin:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { project: desktop-chromium, browser: chromium }
-          - { project: iphone-webkit, browser: webkit }
-          - { project: ipad-webkit, browser: webkit }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-      - name: Install
-        run: npm ci
-      - name: Production build
-        run: npm run build
-        env:
-          GITHUB_PAGES: "true"
-      - name: Install browser
-        run: npx playwright install --with-deps ${{ matrix.browser }}
-      - name: Staying signed in
-        run: npm run test:signin -- --project=${{ matrix.project }}
+        with: { node-version: "22", cache: npm }
+      - run: npm ci
+      - run: npm run build
+        env: { GITHUB_PAGES: "true" }
+      - run: npx playwright install --with-deps webkit
+      - run: npx playwright test -c playwright.signin.config.ts --project=iphone-webkit --reporter=list --retries=0
