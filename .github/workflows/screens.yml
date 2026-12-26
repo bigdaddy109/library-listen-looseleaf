@@ -41,3 +41,18 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "out-${{ matrix.project }}", path: out }
+
+  collect:
+    needs: screens
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: /tmp/out }
+      - run: |
+          git checkout --orphan shots && git rm -rfq . && cp -r /tmp/out/* .
+          git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          git add -A && git commit -qm "Screens for ${{ github.sha }}" && git push -f origin shots:claude/cover-wall-shots
