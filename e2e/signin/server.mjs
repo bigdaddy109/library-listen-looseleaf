@@ -43,6 +43,24 @@ const TREE = {
   book: [mp3("one", "01 - The Lake.mp3"), mp3("two", "02 - The Crash.mp3"), mp3("three", "03 - The Shelter.mp3")],
 };
 
+const SAMPLE = {
+  "上學不容易-Middle-School": { "Middle School 01 - First Day": 12, "Middle School 02 - Get Me Out": 14, "Middle School 03 - The Longest Field Trip Ever": 11, "Middle School 04 - Lost Locker": 9 },
+  "手斧男孩-Hatchet": { Hatchet: 19 },
+  "海邊的燈塔-The-Lighthouse": { "The Lighthouse 01 - Storm Season": 8, "The Lighthouse 02 - Low Tide": 7 },
+  Immune: { Immune: 45 },
+  "What If": { "What If": 30 },
+  "夜行列車-Night-Train": { "夜行列車": 16 },
+};
+const CHAPTERS = ["The Lake", "The Crash", "The Shelter", "First Light", "A Long Walk", "Rain", "Smoke", "The Ridge"];
+const sampleTree = { library: [] };
+for (const [series, books] of Object.entries(SAMPLE)) {
+  sampleTree.library.push(folder(`s-${series}`, series));
+  sampleTree[`s-${series}`] = [folder(`l-${series}`, "listen")];
+  sampleTree[`l-${series}`] = Object.keys(books).map((name) => folder(`b-${name}`, name));
+  for (const [name, count] of Object.entries(books))
+    sampleTree[`b-${name}`] = Array.from({ length: count }, (_, n) => mp3(`${name}-${n}`, `${String(n + 1).padStart(2, "0")} - ${CHAPTERS[n % 8]}.mp3`));
+}
+
 let google;
 function reset() {
   google = { signedIn: false, expiresIn: 3600, tokens: new Set(), count: 0, asked: [], media: [] };
@@ -89,7 +107,7 @@ function drive(url, req, res) {
     });
   }
   const parent = /'([^']+)' in parents/.exec(url.searchParams.get("q") || "")?.[1];
-  return json(res, 200, { files: parent ? (TREE[parent] ?? []) : [{ ...folder("library", "Library"), ownedByMe: true }] });
+  return json(res, 200, { files: parent ? ((google.sample ? sampleTree : TREE)[parent] ?? []) : [{ ...folder("library", "Library"), ownedByMe: true }] });
 }
 
 async function control(req, res) {
@@ -99,6 +117,7 @@ async function control(req, res) {
   if (want.reset) reset();
   if ("signedIn" in want) google.signedIn = want.signedIn;
   if ("expiresIn" in want) google.expiresIn = want.expiresIn;
+  if ("sample" in want) google.sample = want.sample;
   if (want.endTokens) google.tokens.clear();
   json(res, 200, { asked: google.asked, media: google.media });
 }
