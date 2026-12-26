@@ -30,6 +30,8 @@ export type Cue = {
 };
 
 const TICK_MS = 10_000;
+/** How long the file may take to say how long it is before it is loaded again. */
+const LENGTH_WAIT_MS = 1500;
 
 const streams = (chapter: Chapter) => chapter.url.includes("/drive-media/");
 /** The copy on this device when there is one. It plays without Google. */
@@ -106,8 +108,36 @@ export function usePlayer(
       audio.pause();
     }
 
+    let waiting = 0;
+    let reloaded = false;
+    const stopWaiting = () => {
+      window.clearTimeout(waiting);
+      waiting = 0;
+      audio.removeEventListener("durationchange", apply);
+    };
+    /**
+     * Safari can announce a file before it knows the length. A jump to the saved spot then lands on 0,
+     * and playing on from there would save 0 over the real spot. So stay unarmed, which saves nothing,
+     * until the length covers the spot. If it never does, load the file once more, then take what is there.
+     */
+    const tooShortYet = () => {
+      if (!(cue.seek > 0) || !Number.isFinite(audio.duration) || audio.duration >= cue.seek) return false;
+      if (waiting) return true;
+      if (reloaded) return false;
+      audio.addEventListener("durationchange", apply);
+      waiting = window.setTimeout(() => {
+        stopWaiting();
+        if (cancelled) return;
+        reloaded = true;
+        audio.addEventListener("loadedmetadata", apply, { once: true });
+        audio.load();
+      }, LENGTH_WAIT_MS);
+      return true;
+    };
+
     const apply = () => {
-      if (cancelled) return;
+      if (cancelled || tooShortYet()) return;
+      stopWaiting();
       const reported = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
       if (reported > 0) setDuration(reported);
       const limit = reported > 0 ? reported : cue.seek;
@@ -232,6 +262,8 @@ export function usePlayer(
     audio.addEventListener("error", onError);
     return () => {
       cancelled = true;
+      stopWaiting();
+      audio.removeEventListener("loadedmetadata", apply);
       if (onMeta) audio.removeEventListener("loadedmetadata", onMeta);
       audio.removeEventListener("timeupdate", onTime);
       audio.removeEventListener("pause", onPause);
