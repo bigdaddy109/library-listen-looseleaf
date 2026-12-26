@@ -478,7 +478,7 @@ export function BookScreen({
         {text.backShelf}
       </Button>
       <div className="grid items-start gap-5 md:grid-cols-[11rem_1fr]">
-        <div className="w-36 md:w-full">
+        <div className="w-28 md:w-full">
           <Cover book={book} />
         </div>
         <div className="flex min-w-0 flex-col gap-2">

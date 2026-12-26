@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { InkProvider } from "@/lib/ink/react";
 import { clearAhead, openAhead } from "./ahead";
@@ -123,6 +123,19 @@ export function App() {
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
+
+  /* A book opens at its top. Going back finds the wall where it was. */
+  const shelfTop = useRef(0);
+  const place = route.name === "shelf" ? "" : `${route.name}/${route.id}`;
+  useLayoutEffect(() => {
+    window.scrollTo(0, place ? 0 : shelfTop.current);
+    if (place) return;
+    const keep = () => {
+      shelfTop.current = window.scrollY;
+    };
+    window.addEventListener("scroll", keep, { passive: true });
+    return () => window.removeEventListener("scroll", keep);
+  }, [place]);
 
   useEffect(() => {
     void registerMediaWorker();
