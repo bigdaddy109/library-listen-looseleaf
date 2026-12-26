@@ -61,7 +61,7 @@ export function Cover({ book, shape = "poster" }: { book: Book; shape?: "poster"
         {icon ? (
           <img data-cover-mark="" data-series-icon={icon.name} src={icon.src} alt="" className="block aspect-square w-full object-contain" />
         ) : (
-          <span className="flex aspect-square w-full items-center justify-center p-[14%]">
+          <span className="flex aspect-square w-full items-center justify-center overflow-hidden">
             <CoverMark kind={coverKind(book)} />
           </span>
         )}
@@ -92,7 +92,7 @@ export function Cover({ book, shape = "poster" }: { book: Book; shape?: "poster"
 function CoverMark({ kind }: { kind: "woods" | "school" | "book" }) {
   if (kind === "woods") {
     return (
-      <svg data-cover-mark="" viewBox="0 0 64 36" aria-hidden="true" className="h-full w-full">
+      <svg data-cover-mark="" viewBox="0 0 64 36" aria-hidden="true" className="h-auto w-[78%]">
         <path d="M6 32 18 12 30 32M26 32 40 8 56 32" fill="none" stroke="currentColor" strokeWidth="2" />
         <path d="M32 32v-6" stroke="currentColor" strokeWidth="2" />
       </svg>
@@ -100,16 +100,22 @@ function CoverMark({ kind }: { kind: "woods" | "school" | "book" }) {
   }
   if (kind === "school") {
     return (
-      <svg data-cover-mark="" viewBox="0 0 64 36" aria-hidden="true" className="h-full w-full">
+      <svg data-cover-mark="" viewBox="0 0 64 36" aria-hidden="true" className="h-auto w-[78%]">
         <path d="M8 30 V16 L32 8 56 16 V30" fill="none" stroke="currentColor" strokeWidth="2" />
         <path d="M28 30 v-8 h8 v8" fill="none" stroke="currentColor" strokeWidth="2" />
       </svg>
     );
   }
   return (
-    <svg data-cover-mark="" viewBox="0 0 64 36" aria-hidden="true" className="h-full w-full">
-      <path d="M14 8 h28 v20 H14 z" fill="none" stroke="currentColor" strokeWidth="2" />
-      <path d="M20 14 h16 M20 20 h12" stroke="currentColor" strokeWidth="2" />
+    <svg data-cover-mark="" viewBox="0 0 64 64" aria-hidden="true" className="h-auto w-[78%]">
+      <path
+        d="M32 18C26 13 17 12 9 14v35c8-2 17-1 23 4 6-5 15-6 23-4V14c-8-2-17-1-23 4zM32 18v35M16 23c4-.6 7 0 10 1.4M16 32c4-.6 7 0 10 1.4M38 24.4c3-1.4 6-2 10-1.4M38 33.4c3-1.4 6-2 10-1.4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="3.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
@@ -182,7 +188,7 @@ function AppMenu({
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content align="end" sideOffset={8} collisionPadding={12} className="z-50 outline-none" aria-label={text.menu}>
-          <Paper stock="slip" tilt={false} tape={false} shadow="card" className="flex w-60 flex-col gap-4 p-4" data-app-menu="">
+          <Paper stock="slip" tilt={false} tape={false} shadow="card" className="flex w-60 flex-col gap-4 p-4 outline outline-ink/30" data-app-menu="">
             <div className="flex flex-col gap-2">
               <p className="font-hand text-sm">{text.language}</p>
               <ToggleGroup
@@ -378,7 +384,7 @@ function ContinueCard({
   return (
     <Card tilt={false} stock="sticky-yellow" rules="none" className="w-full min-w-0 max-w-full gap-3 py-3" data-continue="">
       <CardContent className="flex min-w-0 items-center gap-3 px-3">
-        <button type="button" className="shelf-press flex min-w-0 flex-1 items-center gap-3 text-left" onClick={onOpen}>
+        <button type="button" className="shelf-press flex min-w-0 flex-1 items-center gap-3 text-left" aria-label={`${book.title}, ${plan.chapterTitle}`} onClick={onOpen}>
           <span className="block w-16 shrink-0">
             <Cover book={book} shape="square" />
           </span>
@@ -391,7 +397,7 @@ function ContinueCard({
           </span>
         </button>
         <Button className="size-14 shrink-0 px-0" aria-label={`${playing ? text.pause : text.continue} ${book.title}`} onClick={onContinue}>
-          {playing ? <PauseMark /> : <PlayMark />}
+          {playing ? <PauseMark className="size-8" /> : <PlayMark className="size-9" />}
         </Button>
       </CardContent>
       <CardContent className="px-3">
@@ -527,17 +533,17 @@ export function BookScreen({
   );
 }
 
-function PlayMark() {
+function PlayMark({ className = "size-6" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6">
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={className}>
       <path d="M8.2 5.1 18.7 12.1 7.7 18.7Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
     </svg>
   );
 }
 
-function PauseMark() {
+function PauseMark({ className = "size-6" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6">
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={className}>
       <path d="M8 5.3v13.3M16.1 5.1v13.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
     </svg>
   );
