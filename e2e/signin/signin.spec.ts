@@ -153,3 +153,21 @@ test("signing out forgets the account and does not come back by itself", async (
   await page.waitForTimeout(500);
   expect((await google(page)).asked).toHaveLength(before);
 });
+
+test("the home screen gets a picture and a short name", async ({ page }) => {
+  await page.goto(HOME);
+  await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute("content", "聽書");
+  const sizes = await page.evaluate(async () => {
+    const size = async (src: string) => {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      return img.naturalWidth;
+    };
+    const touch = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]')!.href;
+    const manifest = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')!.href;
+    const { icons } = await (await fetch(manifest)).json();
+    return [await size(touch), ...(await Promise.all(icons.map((icon: { src: string }) => size(new URL(icon.src, manifest).href))))];
+  });
+  expect(sizes).toEqual([180, 192, 512]);
+});
