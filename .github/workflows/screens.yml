@@ -14,7 +14,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { project: desktop-chromium, browser: chromium }
           - { project: iphone-webkit, browser: webkit }
           - { project: ipad-webkit, browser: webkit }
     steps:
@@ -31,13 +30,10 @@ jobs:
         run: |
           mkdir -p out
           npm run build > out/build.log 2>&1
-          npx playwright test -c playwright.signin.config.ts --project=${{ matrix.project }} --reporter=list screens > out/screens.log 2>&1
-          npx playwright test -c playwright.signin.config.ts --project=${{ matrix.project }} --reporter=list signin.spec > out/signin.log 2>&1
-          npx playwright test -c playwright.signin.config.ts --project=${{ matrix.project }} --reporter=list --retries=0 --repeat-each=8 -g "continue" signin.spec > out/repeat.log 2>&1
-          if [ ${{ matrix.browser }} = chromium ]; then GITHUB_PAGES= npx playwright test --reporter=list > out/shelf.log 2>&1; fi
-          cp e2e/signin/screens.spec.ts e2e/signin/server.mjs before/e2e/signin/
+          npx playwright test -c playwright.signin.config.ts --project=${{ matrix.project }} --reporter=list --retries=0 --repeat-each=16 diag > out/diag.log 2>&1
+          cp e2e/signin/diag.spec.ts e2e/signin/server.mjs before/e2e/signin/
           cd before && npm run build > /dev/null 2>&1
-          BEFORE=1 npx playwright test -c playwright.signin.config.ts --project=${{ matrix.project }} --reporter=list screens > ../out/before.log 2>&1
+          BEFORE=1 npx playwright test -c playwright.signin.config.ts --project=${{ matrix.project }} --reporter=list --retries=0 --repeat-each=16 diag > ../out/diag-before.log 2>&1
         shell: bash +e {0}
       - uses: actions/upload-artifact@v4
         if: always()
