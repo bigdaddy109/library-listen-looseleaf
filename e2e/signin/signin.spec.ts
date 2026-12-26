@@ -194,8 +194,12 @@ test("continue renews the sign-in when the token ran out", async ({ page }) => {
   await expect(page.locator('[data-screen="player"]')).toContainText("The Crash");
   const { asked } = await google(page);
   expect(asked.at(-1)?.prompt).toBe("none");
-  if ((await sound(page)).paused) await page.getByRole("button", { name: "播放", exact: true }).first().click();
-  await expect.poll(async () => (await sound(page)).at, { timeout: 20_000 }).toBeGreaterThan(9);
+  /* The browser may want a press of Play after coming back. */
+  const play = page.locator('[data-screen="player"]').getByRole("button", { name: "播放", exact: true });
+  await expect(async () => {
+    if (await play.isVisible()) await play.click({ timeout: 1000 });
+    expect((await sound(page)).at).toBeGreaterThan(9);
+  }).toPass({ timeout: 20_000, intervals: [2000] });
 });
 
 test("signing out forgets the account and does not come back by itself", async ({ page }) => {
