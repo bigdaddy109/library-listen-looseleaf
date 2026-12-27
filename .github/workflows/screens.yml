@@ -28,7 +28,7 @@ jobs:
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - name: Tests and screens
         continue-on-error: true
-        env: { GITHUB_PAGES: "true", SHOTS: "${{ github.workspace }}/out" }
+        env: { FULL: "1", GITHUB_PAGES: "true", SHOTS: "${{ github.workspace }}/out" }
         run: |
           mkdir -p out
           npm run build > out/build.log 2>&1
