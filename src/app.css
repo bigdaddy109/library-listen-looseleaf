@@ -452,11 +452,13 @@ p.ll-room-title {
 
 .ll-windows .ll-strip {
   position: relative;
+  z-index: 2;
   margin-top: 6px;
 }
 
 .ll-caption {
   position: relative;
+  z-index: 2;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0 8px;
@@ -550,6 +552,7 @@ p.ll-room-title {
 
 .ll-book-window .ll-strip {
   position: relative;
+  z-index: 2;
   margin-top: 7px;
 }
 
