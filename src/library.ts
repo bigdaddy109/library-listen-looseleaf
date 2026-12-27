@@ -39,8 +39,6 @@ export type Book = {
   coverFile: LibFile | null;
   coverUrl: string;
   ebookName: string | null;
-  /** Cover color, shared by every book in the series. */
-  tone?: CoverTone;
 };
 
 export type ChapterProgress = {
@@ -114,40 +112,8 @@ function spaceEnglish(value: string) {
     .trim();
 }
 
-export const COVER_TONES = ["blue", "pink", "green", "orange", "lilac", "teal", "kraft", "yellow"] as const;
-export type CoverTone = (typeof COVER_TONES)[number];
-
-const ICON_TONES: Record<SeriesIconName, CoverTone> = {
-  hatchet: "kraft",
-  immune: "pink",
-  "middle-school": "blue",
-  "what-if": "green",
-  "what-if-2": "orange",
-};
-
-/** One color per series. No two series share one until the colors run out. */
-export function seriesTones(books: Pick<Book, "seriesFolder" | "seriesZh" | "seriesEn">[]): Map<string, CoverTone> {
-  const tones = new Map<string, CoverTone>();
-  const taken = new Set<CoverTone>();
-  const give = (folder: string, first: number) => {
-    const order = COVER_TONES.map((_, step) => COVER_TONES[(first + step) % COVER_TONES.length]!);
-    const tone = order.find((item) => !taken.has(item)) ?? order[0]!;
-    taken.add(tone);
-    tones.set(folder, tone);
-  };
-  const drawn = books.filter((book) => seriesIconName(book));
-  for (const book of [...drawn, ...books]) {
-    if (tones.has(book.seriesFolder)) continue;
-    const icon = seriesIconName(book);
-    let hash = 0;
-    for (const ch of book.seriesFolder) hash = (hash * 31 + (ch.codePointAt(0) ?? 0)) >>> 0;
-    give(book.seriesFolder, icon ? COVER_TONES.indexOf(ICON_TONES[icon]) : hash % COVER_TONES.length);
-  }
-  return tones;
-}
-
 /**
- * What a cover says. The series is already told by its color and the caption,
+ * What a window says. The series is already told by the line under the title,
  * so `Middle School 01 First Day` becomes number 1 and `First Day`.
  */
 export function coverText(book: Pick<Book, "title" | "seriesEn" | "seriesZh">): { volume: string; title: string } {
@@ -412,11 +378,9 @@ export function buildLibrary(entries: Entry[]): Book[] {
     });
   }
 
-  const shelf = mergePartBooks(books).sort(
+  return mergePartBooks(books).sort(
     (a, b) => a.seriesZh.localeCompare(b.seriesZh, "zh-Hant") || a.title.localeCompare(b.title, "en"),
   );
-  const tones = seriesTones(shelf);
-  return shelf.map((book) => ({ ...book, tone: tones.get(book.seriesFolder) }));
 }
 
 export function resolveBookMedia(book: Book, base = "/"): Book {
@@ -661,6 +625,16 @@ export function bookFraction(book: Book, progress: ProgressMap) {
   const pos = record.chapters?.[record.chapterId]?.positionSeconds ?? record.positionSeconds ?? 0;
   const within = dur > 0 ? Math.min(1, Math.max(0, pos / dur)) : 0;
   return (index + within) / book.chapters.length;
+}
+
+/** The last chapter was heard to its end. */
+export function bookFinished(book: Book, progress: ProgressMap) {
+  const record = progress[book.id];
+  const last = book.chapters.at(-1);
+  if (!record || !last || record.chapterId !== last.id) return false;
+  const saved = record.chapters?.[last.id] ?? record;
+  const length = saved.chapterDurationSeconds ?? 0;
+  return length > 0 && saved.positionSeconds >= length - 2;
 }
 
 export function formatClock(seconds: number) {

@@ -103,7 +103,7 @@ async function listenPastTheToken(page: Page) {
   await expect.poll(async () => (await sound(page)).at, { timeout: 5_000 }).toBeGreaterThan(5);
 
   await google(page, { signedIn: false, endTokens: true });
-  await expect(page.getByRole("button", { name: /2\. The Crash/ })).toHaveAttribute("data-variant", "default", { timeout: 40_000 });
+  await expect(page.getByRole("button", { name: /2\. The Crash/ })).toHaveAttribute("aria-current", "true", { timeout: 40_000 });
   const start = (await sound(page)).at;
   await expect.poll(async () => (await sound(page)).at, { timeout: 20_000 }).toBeGreaterThan(start + 1);
   const now = await sound(page);

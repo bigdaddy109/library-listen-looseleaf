@@ -56,6 +56,11 @@ const dict = {
     retry: "再試一次",
     emptyLibrary: "這個 Library 資料夾裡沒有聽書音檔。",
     chapterWord: "章",
+    notStarted: "還沒聽",
+    finished: "聽完了",
+    pickOne: "挑一本書開始聽",
+    startBook: "從頭開始聽",
+    repeatShort: "重複播放",
   },
   en: {
     appName: "Library Listen Looseleaf",
@@ -89,7 +94,7 @@ const dict = {
     noMatch: "Try another word, or clear the search.",
     continue: "Continue",
     playbackMode: "Playback",
-    continuePlay: "Continue to the next track",
+    continuePlay: "Play on",
     repeatTrack: "Repeat this track",
     prev: "Previous chapter",
     next: "Next chapter",
@@ -112,6 +117,11 @@ const dict = {
     retry: "Try again",
     emptyLibrary: "This Library folder has no audiobook files.",
     chapterWord: "chapters",
+    notStarted: "Not started",
+    finished: "Finished",
+    pickOne: "Pick a book to begin",
+    startBook: "Start listening",
+    repeatShort: "Repeat",
   },
 } as const;
 
@@ -123,6 +133,11 @@ export function copy(lang: Lang): Copy {
 
 export function chapterCount(lang: Lang, count: number) {
   return lang === "zh-TW" ? `${count} 個章節` : `${count} ${count === 1 ? "chapter" : "chapters"}`;
+}
+
+/** `第 3 / 19 章` */
+export function chapterOf(lang: Lang, index: number, count: number) {
+  return lang === "zh-TW" ? `第 ${index + 1} / ${count} 章` : `Chapter ${index + 1} of ${count}`;
 }
 
 export function folderCaption(lang: Lang, owned: boolean | undefined, owner: string) {
