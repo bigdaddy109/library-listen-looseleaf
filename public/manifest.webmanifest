@@ -1,11 +1,11 @@
 {
   "name": "Library Listen Looseleaf",
   "short_name": "聽書",
-  "description": "Notebook-paper bookshelf for the shared Google Drive Library folder.",
+  "description": "An audiobook shelf for the shared Google Drive Library folder.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#a8c8bb",
-  "theme_color": "#a8c8bb",
+  "background_color": "#243659",
+  "theme_color": "#243659",
   "lang": "zh-Hant",
   "icons": [
     {

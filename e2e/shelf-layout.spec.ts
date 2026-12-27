@@ -1,177 +1,141 @@
 import { expect, test } from "@playwright/test";
 
-const widths = [320, 350, 375, 1024] as const;
+const widths = [320, 350, 375, 430, 834, 1024, 1440] as const;
 const langs = ["en", "zh-TW"] as const;
+const perRow = (width: number) => (width >= 1000 ? 4 : width >= 700 ? 3 : 2);
 
 test.describe("signed-in shelf", () => {
   for (const lang of langs) {
     for (const width of widths) {
       test(`${lang} at ${width}px`, async ({ page }) => {
-        const label = lang === "en" ? "Open" : "開啟";
+        const label = lang === "en" ? "Continue" : "繼續聽";
         await page.setViewportSize({ width, height: 900 });
         await page.goto(`/e2e/shelf-layout.html?lang=${encodeURIComponent(lang)}`);
-        await page.waitForSelector('[data-screen="shelf"] [data-cover="designed"] [data-cover-mark]');
-        const report = await page.evaluate(async ({ label, width }) => {
-          await document.fonts.ready;
-          await Promise.all(
-            [...document.images].map((img) => (img.complete ? Promise.resolve() : img.decode().catch(() => undefined))),
-          );
-          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined))));
+        await page.waitForSelector('[data-screen="shelf"] [data-window]');
+        const problems = await page.evaluate(
+          async ({ label, width, perRow }) => {
+            await document.fonts.ready;
+            await Promise.all([...document.images].map((img) => img.decode().catch(() => undefined)));
+            const problems: string[] = [];
+            const vw = document.documentElement.clientWidth;
+            const wide = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth);
+            if (wide > vw + 1) problems.push(`page scrolls sideways (${wide}px > ${vw}px)`);
+            for (const img of document.images) if (!img.naturalWidth) problems.push(`picture did not load: ${img.src}`);
 
-          const problems: string[] = [];
-          const vw = document.documentElement.clientWidth;
-          const scrollWidth = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth);
-          const paper = document.querySelector("main[data-slot='paper']");
-          if (!paper) return { problems: ["missing shelf paper"], vw, scrollWidth };
-          const paperBox = paper.getBoundingClientRect();
-
-          const appName = document.querySelector("[data-app-name]");
-          if (!(appName instanceof HTMLElement)) problems.push("missing product name");
-          else {
-            const shown = (appName.textContent ?? "").replace(/\s+/g, " ").trim();
-            if (shown !== "Library Listen Looseleaf") problems.push(`product name is ${JSON.stringify(shown)}`);
-            if (shown.includes("-")) problems.push("product name is hyphenated");
-            const glyphs: { ch: string; y: number | null }[] = [];
-            const walker = document.createTreeWalker(appName, NodeFilter.SHOW_TEXT);
-            while (walker.nextNode()) {
-              const node = walker.currentNode;
-              const raw = node.textContent ?? "";
-              for (let i = 0; i < raw.length; i++) {
-                const ch = raw[i] ?? "";
-                if (!ch.trim()) {
-                  glyphs.push({ ch: " ", y: null });
-                  continue;
-                }
-                const range = document.createRange();
-                range.setStart(node, i);
-                range.setEnd(node, i + 1);
-                const box = range.getClientRects()[0];
-                glyphs.push({ ch, y: box ? box.top : null });
+            const tiles = [...document.querySelectorAll<HTMLElement>("[data-book-tile]")];
+            if (tiles.length !== 2) problems.push(`expected 2 books, found ${tiles.length}`);
+            for (const tile of tiles) {
+              const name = tile.getAttribute("aria-label") ?? "";
+              if (!name) problems.push("book has no name for a screen reader");
+              const box = tile.getBoundingClientRect();
+              if (box.left < 0 || box.right > vw) problems.push(`book runs off the screen: ${name}`);
+              const view = tile.querySelector("[data-window]")?.getBoundingClientRect();
+              const title = tile.querySelector<HTMLElement>("[data-cover-title]");
+              if (!view || !title) {
+                problems.push(`missing window or title: ${name}`);
+                continue;
               }
+              if (Math.abs(view.width / view.height - 172 / 150) > 0.02) problems.push(`window is stretched: ${name}`);
+              const words = title.getBoundingClientRect();
+              if (words.height < 10 || words.top < view.bottom) problems.push(`title is not under its window: ${name}`);
+              if (title.scrollWidth > title.clientWidth + 1) problems.push(`title does not wrap: ${name}`);
+              if (parseFloat(getComputedStyle(title).fontSize) < 16) problems.push(`title is too small: ${name}`);
             }
-            for (let i = 1; i < glyphs.length; i++) {
-              const prev = glyphs[i - 1];
-              const cur = glyphs[i];
-              if (!prev || !cur || prev.ch === " " || cur.ch === " ") continue;
-              if (prev.y != null && cur.y != null && Math.abs(prev.y - cur.y) > 1) {
-                problems.push(`product name breaks inside a word before "${cur.ch}"`);
-              }
+            const [first, second] = tiles.map((tile) => tile.getBoundingClientRect());
+            if (first && second) {
+              if (Math.abs(first.top - second.top) > 1) problems.push("the first two books are not side by side");
+              if (second.left < first.right) problems.push("books overlap");
+              if (first.width < Math.min(vw, 1040) / (perRow + 1)) problems.push(`books are smaller than ${perRow} to a row`);
+              if (width < 500 && first.top > 420) problems.push(`books start ${Math.round(first.top)}px down the screen`);
             }
-            const nameBox = appName.getBoundingClientRect();
-            if (nameBox.left < -1 || nameBox.right > vw + 1) problems.push("product name overflows the viewport");
-          }
 
-          if (scrollWidth > vw + 1) problems.push(`page scrolls sideways (${scrollWidth}px > ${vw}px)`);
-          if (paperBox.left < -1 || paperBox.right > vw + 1) {
-            problems.push(`paper outside viewport (${paperBox.left.toFixed(1)}..${paperBox.right.toFixed(1)}, viewport ${vw})`);
-          }
-          if (paperBox.width < vw * 0.9) {
-            problems.push(`paper is only ${paperBox.width.toFixed(1)}px of the ${vw}px viewport`);
-          }
-
-          const shelf = document.querySelector("[data-screen='shelf']");
-          if (!shelf) problems.push("missing shelf");
-          const strayCovers = [...(shelf?.querySelectorAll("img") ?? [])].filter(
-            (img) => img.getAttribute("data-series-icon") == null,
-          );
-          if (strayCovers.length) problems.push("shelf still shows a cover image");
-
-          const covers = [...(shelf?.querySelectorAll("[data-cover]") ?? [])];
-          if (covers.length < 2) problems.push(`expected designed covers on the book cards, found ${covers.length}`);
-          for (const cover of covers) {
-            if (cover.getAttribute("data-cover") !== "designed") problems.push("book card cover is not the designed icon");
-            if (!cover.querySelector("[data-cover-mark]")) problems.push("designed cover icon is missing");
-            const mark = cover.querySelector("[data-cover-mark]");
-            const markBox = mark?.getBoundingClientRect();
-            if (!markBox || markBox.width < 8 || markBox.height < 8) problems.push("designed cover icon is not visible");
-          }
-
-          const cards = [...(shelf?.querySelectorAll("[data-slot='card']") ?? [])];
-          const bookCards = cards.filter((card) => card.querySelector("[data-cover]"));
-          for (const card of cards) {
-            const cardBox = card.getBoundingClientRect();
-            const title = card.querySelector("[data-slot='card-title']")?.textContent?.trim() ?? "";
-            if (cardBox.left < -1 || cardBox.right > vw + 1) {
-              problems.push(`card outside viewport: ${title || "card"} (${cardBox.left.toFixed(1)}..${cardBox.right.toFixed(1)})`);
+            const play = document.querySelector<HTMLElement>("[data-continue] .ll-orb");
+            const room = document.querySelector<HTMLElement>("[data-continue] .ll-room");
+            const roof = document.querySelector(".ll-roof-art")?.getBoundingClientRect();
+            if (!play || !room || !roof) problems.push("missing the reading room");
+            else {
+              const box = play.getBoundingClientRect();
+              const words = room.getBoundingClientRect();
+              if (!play.getAttribute("aria-label")?.startsWith(label)) problems.push(`button says ${play.getAttribute("aria-label")}`);
+              if (box.width < 44 || box.height < 44) problems.push("play is too small for a finger");
+              if (box.right > vw || words.left < 0 || words.right > box.left) problems.push("the reading room does not fit");
+              if (room.scrollHeight > room.clientHeight + 1) problems.push(`words spill out of the reading room (${room.scrollHeight} > ${room.clientHeight})`);
+              for (const part of room.querySelectorAll<HTMLElement>(".ll-room-label, .ll-room-spot"))
+                if (parseFloat(getComputedStyle(part).fontSize) < 12) problems.push("words in the reading room are too small");
+              if (box.bottom > roof.bottom) problems.push("play hangs below the roof");
             }
-            if (cardBox.left < paperBox.left - 1 || cardBox.right > paperBox.right + 1) {
-              problems.push(
-                `card paints outside the paper: ${title || "card"} (${cardBox.left.toFixed(1)}..${cardBox.right.toFixed(1)}, paper ${paperBox.left.toFixed(1)}..${paperBox.right.toFixed(1)})`,
-              );
-            }
-            const titleEl = card.querySelector("[data-slot='card-title']");
-            if (titleEl instanceof HTMLElement) {
-              if (titleEl.scrollWidth > titleEl.clientWidth + 1) {
-                problems.push(`title does not wrap inside the card: ${title}`);
-              }
-              for (const bit of textOutside(titleEl, cardBox)) problems.push(`title paints outside the card: ${bit}`);
-            }
-            const button = card.querySelector("[data-slot='button']");
-            if (!(button instanceof HTMLElement)) {
-              problems.push(`missing open button: ${title}`);
-              continue;
-            }
-            const visible = buttonText(button);
-            const buttonBox = button.getBoundingClientRect();
-            if (visible !== label) problems.push(`open button shows ${JSON.stringify(visible)}, expected ${JSON.stringify(label)}`);
-            if (button.getAttribute("aria-label") !== title) {
-              problems.push(`open button aria-label is ${JSON.stringify(button.getAttribute("aria-label"))}, expected ${JSON.stringify(title)}`);
-            }
-            if (buttonBox.left < cardBox.left - 1 || buttonBox.right > cardBox.right + 1) {
-              problems.push(`open button paints outside the card: ${title}`);
-            }
-            for (const bit of textOutside(button, buttonBox)) problems.push(`open button clips ${JSON.stringify(bit)}`);
-            for (const bit of textOutside(button, cardBox)) problems.push(`open button text paints outside the card: ${bit}`);
-          }
-
-          if (bookCards.length >= 2) {
-            const first = bookCards[0].getBoundingClientRect();
-            const second = bookCards[1].getBoundingClientRect();
-            const sameRow = Math.abs(first.top - second.top) < 8;
-            if (width >= 768 && !sameRow) problems.push("expected the two-column book grid");
-            if (width < 768 && sameRow) problems.push("book cards sit in two columns on a narrow viewport");
-            if (width < 768 && second.top < first.bottom - 2) problems.push("narrow book cards overlap instead of stacking");
-          }
-
-          return {
-            problems,
-            vw,
-            scrollWidth,
-            paperWidth: Math.round(paperBox.width),
-            bookCards: bookCards.length,
-          };
-
-          function buttonText(button: HTMLElement) {
-            return [...button.childNodes]
-              .filter((node) => node.nodeType === Node.TEXT_NODE)
-              .map((node) => node.textContent ?? "")
-              .join("")
-              .replace(/\s+/g, " ")
-              .trim();
-          }
-
-          function textOutside(el: Element, bounds: DOMRect) {
-            const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-            const bad: string[] = [];
-            while (walker.nextNode()) {
-              const node = walker.currentNode;
-              const raw = node.textContent ?? "";
-              if (!raw.trim()) continue;
-              const range = document.createRange();
-              range.selectNodeContents(node);
-              for (const rect of range.getClientRects()) {
-                if (rect.width < 0.5 || rect.height < 0.5) continue;
-                if (rect.left < bounds.left - 1 || rect.right > bounds.right + 1 || rect.top < bounds.top - 1 || rect.bottom > bounds.bottom + 1) {
-                  bad.push(raw.trim().slice(0, 48));
-                }
-              }
-            }
-            return bad;
-          }
-        }, { label, width });
-
-        expect(report.problems, JSON.stringify(report, null, 2)).toEqual([]);
+            const search = document.querySelector<HTMLElement>("#shelf-search");
+            if (!search || parseFloat(getComputedStyle(search).fontSize) < 16) problems.push("iPhone would zoom in on the search field");
+            const title = document.querySelector(".ll-roof-header h1")?.getBoundingClientRect();
+            const menu = document.querySelector(".ll-roof-header .ll-icon")?.getBoundingClientRect();
+            if (!title || !menu || menu.width < 44 || menu.right > vw || title.right > menu.left) problems.push("the header does not fit");
+            return problems;
+          },
+          { label, width, perRow: perRow(width) },
+        );
+        expect(problems).toEqual([]);
       });
     }
   }
+});
+
+test("each window shows how far the book is", async ({ page }) => {
+  await page.goto("/e2e/shelf-layout.html?lang=zh-TW&fixture=grouped");
+  await expect(page.locator("[data-window]").first()).toBeVisible();
+  expect(await page.locator("[data-window]").evaluateAll((all) => all.map((one) => [one.getAttribute("data-window"), one.getAttribute("data-state")]))).toEqual([
+    ["classroom", "new"],
+    ["corridor", "new"],
+    ["cells", "new"],
+  ]);
+  await expect(page.getByText("還沒聽")).toHaveCount(3);
+  await page.goto("/e2e/shelf-layout.html?lang=zh-TW");
+  await expect(page.locator('[data-book-tile] [data-state="started"]')).toHaveCount(1);
+});
+
+test("a long shelf only fetches the pictures it needs, and shares them", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto("/e2e/shelf-layout.html?lang=zh-TW&fixture=many");
+  await expect(page.locator("[data-book-tile]")).toHaveCount(200);
+  const seen = await page.evaluate(async () => {
+    for (let y = 0; y < document.documentElement.scrollHeight; y += 700) {
+      window.scrollTo(0, y);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    return new Set([...document.querySelectorAll<HTMLImageElement>("[data-window] img")].map((img) => img.src)).size;
+  });
+  expect(seen).toBeLessThanOrEqual(4);
+});
+
+test("a search with no result says so", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  await page.goto("/e2e/shelf-layout.html?lang=zh-TW&query=zzz");
+  await expect(page.getByRole("heading", { name: "沒有符合的書" })).toBeVisible();
+  await expect(page.locator("[data-book-tile]")).toHaveCount(0);
+});
+
+for (const width of [320, 393, 834, 1194]) {
+  test(`the book page at ${width}px shows the title once and the chapters soon`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 852 });
+    await page.goto("/e2e/shelf-layout.html?lang=zh-TW&fixture=book");
+    await expect(page.getByText("The Worst Years of My Life")).toHaveCount(1);
+    await expect(page.locator('[aria-current="true"]')).toHaveCount(1);
+    const top = await page.getByRole("button", { name: /^1\. Chapter 1/ }).evaluate((el) => el.getBoundingClientRect().top);
+    expect(top).toBeLessThan(560);
+    /* The light around the window must not lie over the way back. */
+    await page.getByRole("button", { name: "回書架" }).click({ timeout: 3000 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
+  });
+}
+
+test("the menu holds the language and signing out", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/e2e/shelf-layout.html?lang=zh-TW");
+  await expect(page.getByRole("button", { name: "登出" })).toHaveCount(0);
+  await page.getByRole("button", { name: "選單" }).click();
+  await expect(page.getByRole("radio", { name: "EN" })).toBeVisible();
+  await expect(page.locator("[data-app-name]")).toHaveText("Library Listen Looseleaf");
+  const box = await page.getByRole("button", { name: "登出" }).boundingBox();
+  expect(box && box.x >= 0 && box.x + box.width <= 320).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "登出" })).toHaveCount(0);
 });

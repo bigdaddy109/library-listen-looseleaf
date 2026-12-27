@@ -3,6 +3,7 @@ import { copy } from "./i18n";
 import {
   applyProgress,
   buildLibrary,
+  coverText,
   miniPlayerVisible,
   planChapterChoice,
   planPausedOpen,
@@ -302,5 +303,15 @@ describe("open paused", () => {
     );
     expect(drive.chapters[0].url).toContain("/drive-media/abc");
     expect(drive.coverUrl).toContain("/drive-media/cov");
+  });
+});
+
+describe("covers", () => {
+  it("puts the number and the book's own title on the cover", () => {
+    const series = { seriesZh: "上學不容易", seriesEn: "Middle School" };
+    expect(coverText({ ...series, title: "Middle School 01 First Day" })).toEqual({ volume: "1", title: "First Day" });
+    expect(coverText({ ...series, title: "Middle School 12" })).toEqual({ volume: "12", title: "Middle School 12" });
+    expect(coverText({ ...series, title: "Another Story" })).toEqual({ volume: "", title: "Another Story" });
+    expect(coverText({ seriesZh: "What If 2", seriesEn: "What If 2", title: "What If 2" })).toEqual({ volume: "", title: "What If 2" });
   });
 });

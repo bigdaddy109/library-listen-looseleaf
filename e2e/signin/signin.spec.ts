@@ -103,7 +103,7 @@ async function listenPastTheToken(page: Page) {
   await expect.poll(async () => (await sound(page)).at, { timeout: 5_000 }).toBeGreaterThan(5);
 
   await google(page, { signedIn: false, endTokens: true });
-  await expect(page.getByRole("button", { name: /2\. The Crash/ })).toHaveAttribute("data-variant", "default", { timeout: 40_000 });
+  await expect(page.getByRole("button", { name: /2\. The Crash/ })).toHaveAttribute("aria-current", "true", { timeout: 40_000 });
   const start = (await sound(page)).at;
   await expect.poll(async () => (await sound(page)).at, { timeout: 20_000 }).toBeGreaterThan(start + 1);
   const now = await sound(page);
@@ -143,8 +143,117 @@ test("pressing a chapter after the token ran out renews it and lands on the play
   await expect.poll(async () => (await sound(page)).at, { timeout: 20_000 }).toBeGreaterThan(1);
 });
 
+const SAVED = {
+  chapterId: "02 - The Crash.mp3",
+  positionSeconds: 8,
+  chapterDurationSeconds: 25,
+  updatedAt: "2026-12-20T00:00:00.000Z",
+};
+
+/** The book was stopped 8 seconds into its second chapter, on an earlier visit. */
+async function stoppedEarlier(page: Page) {
+  await page.addInitScript((spot) => {
+    const key = "librarylisten.v2.progress";
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, JSON.stringify({ "hatchet/hatchet": { ...spot, chapters: { [spot.chapterId]: spot } } }));
+  }, SAVED);
+}
+
+const resume = (page: Page) => page.getByRole("button", { name: "繼續聽 Hatchet", exact: true });
+
+test("one press on continue plays from the saved spot, and the shelf stays", async ({ page }) => {
+  await stoppedEarlier(page);
+  await signIn(page);
+  expect((await sound(page)).paused).toBe(true);
+  await resume(page).click();
+  await expect.poll(async () => (await sound(page)).at, { timeout: 20_000 }).toBeGreaterThan(9);
+  expect(await savedSpot(page)).toBeGreaterThanOrEqual(8);
+  expect(await sound(page)).toMatchObject({ paused: false, error: 0 });
+  await expect(page.locator('[data-screen="shelf"]')).toBeVisible();
+  const mini = page.locator("[data-mini-player]");
+  await expect(mini).toContainText("The Crash");
+  await expect(mini.getByRole("radio")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "暫停 Hatchet", exact: true }).click();
+  await expect.poll(async () => (await sound(page)).paused).toBe(true);
+  const stopped = (await sound(page)).at;
+  await resume(page).click();
+  await expect.poll(async () => (await sound(page)).at, { timeout: 20_000 }).toBeGreaterThan(stopped + 0.5);
+
+  await mini.getByRole("button", { name: "展開播放器" }).click();
+  await expect(page.locator("[data-player-sheet]").getByRole("radio")).toHaveCount(2);
+});
+
+/** What Safari sometimes does: the file is ready, its length is 0, and a jump lands on 0. */
+async function lengthComesLate(page: Page, everOnFirstLoad: boolean) {
+  await page.addInitScript((ever) => {
+    const media = HTMLMediaElement.prototype;
+    const duration = Object.getOwnPropertyDescriptor(media, "duration")!;
+    const time = Object.getOwnPropertyDescriptor(media, "currentTime")!;
+    let loads = 0;
+    let known = false;
+    document.addEventListener("loadstart", () => void (known = ++loads > 1 && ever ? true : false), true);
+    document.addEventListener(
+      "loadedmetadata",
+      (event) => {
+        if (ever) return;
+        setTimeout(() => {
+          known = true;
+          event.target?.dispatchEvent(new Event("durationchange"));
+        }, 400);
+      },
+      true,
+    );
+    Object.defineProperty(media, "duration", { get() { return known ? duration.get!.call(this) : 0; } });
+    Object.defineProperty(media, "currentTime", {
+      get() { return time.get!.call(this); },
+      set(value) { time.set!.call(this, known ? value : 0); },
+    });
+  }, everOnFirstLoad);
+}
+
+const savedSpot = (page: Page) =>
+  page.evaluate(() => JSON.parse(localStorage.getItem("librarylisten.v2.progress") ?? "{}")["hatchet/hatchet"].positionSeconds as number);
+
+for (const [name, never] of [["comes late", false], ["never comes on the first load", true]] as const) {
+  test(`the saved spot is kept when the length of the file ${name}`, async ({ page }) => {
+    await lengthComesLate(page, never);
+    await stoppedEarlier(page);
+    await signIn(page);
+    await resume(page).click();
+    const spots: number[] = [];
+    await expect
+      .poll(async () => {
+        spots.push(await savedSpot(page));
+        return (await sound(page)).at;
+      }, { timeout: 20_000, intervals: [100] })
+      .toBeGreaterThan(9.5);
+    expect(Math.min(...spots)).toBeGreaterThanOrEqual(8);
+  });
+}
+
+test("continue renews the sign-in when the token ran out", async ({ page }) => {
+  await stoppedEarlier(page);
+  await google(page, { expiresIn: 62 });
+  await signIn(page);
+  await page.waitForTimeout(2500);
+  await google(page, { expiresIn: 3600, endTokens: true });
+  await resume(page).click();
+  await expect(page).toHaveURL(/#\/player\//);
+  await expect(page.locator('[data-screen="player"]')).toContainText("The Crash");
+  const { asked } = await google(page);
+  expect(asked.at(-1)?.prompt).toBe("none");
+  /* The browser may want a press of Play after coming back. */
+  const play = page.locator('[data-screen="player"]').getByRole("button", { name: "播放", exact: true });
+  await expect(async () => {
+    if (await play.isVisible()) await play.click({ timeout: 1000 });
+    expect((await sound(page)).at).toBeGreaterThan(9);
+  }).toPass({ timeout: 20_000, intervals: [2000] });
+});
+
 test("signing out forgets the account and does not come back by itself", async ({ page }) => {
   await signIn(page);
+  await page.getByRole("button", { name: "選單" }).click();
   await page.getByRole("button", { name: "登出" }).click();
   await expect(page.getByRole("button", { name: SIGN_IN })).toBeVisible();
   const before = (await google(page)).asked.length;

@@ -15,18 +15,12 @@ const dict = {
     signingIn: "正在打開 Google…",
     reconnecting: "正在重新連上你的 Library…",
     scanning: "正在讀 Library 資料夾…",
-    openBook: "開啟",
     backShelf: "回書架",
     backBook: "回這一本",
-    openPlayer: "打開播放器",
     expand: "展開播放器",
     collapse: "收合播放器",
     play: "播放",
     pause: "暫停",
-    paused: "暫停中",
-    waiting: "已停在上次的位置。按播放或點章節才會開始。",
-    lastHeard: "上次聽到",
-    startHere: "從開頭開始。按播放或點章節才會出聲。",
     chapters: "章節",
     ebook: "這個資料夾裡有電子書",
     search: "搜尋書名或章節",
@@ -43,6 +37,7 @@ const dict = {
     fwd30: "進 30 秒",
     seek: "進度",
     language: "語言",
+    menu: "選單",
     pickFolder: "找到不只一個名為 Library 的資料夾。請選要讀的那一個。",
     yourDrive: "你的雲端硬碟",
     shared: "與你分享",
@@ -55,7 +50,11 @@ const dict = {
     cancelled: "登入已取消。",
     retry: "再試一次",
     emptyLibrary: "這個 Library 資料夾裡沒有聽書音檔。",
-    chapterWord: "章",
+    notStarted: "還沒聽",
+    finished: "聽完了",
+    pickOne: "挑一本書開始聽",
+    startBook: "從頭開始聽",
+    repeatShort: "重複播放",
   },
   en: {
     appName: "Library Listen Looseleaf",
@@ -70,18 +69,12 @@ const dict = {
     signingIn: "Opening Google…",
     reconnecting: "Reconnecting to your Library…",
     scanning: "Reading the Library folder…",
-    openBook: "Open",
     backShelf: "Back to shelf",
     backBook: "Back to this book",
-    openPlayer: "Open player",
     expand: "Expand player",
     collapse: "Collapse player",
     play: "Play",
     pause: "Pause",
-    paused: "Paused",
-    waiting: "Stopped at the last position. Press Play or tap a chapter to start.",
-    lastHeard: "Last stopped at",
-    startHere: "Starts at the beginning. Press Play or tap a chapter to hear it.",
     chapters: "Chapters",
     ebook: "An ebook is in this folder",
     search: "Search title or chapter",
@@ -90,7 +83,7 @@ const dict = {
     noMatch: "Try another word, or clear the search.",
     continue: "Continue",
     playbackMode: "Playback",
-    continuePlay: "Continue to the next track",
+    continuePlay: "Play on",
     repeatTrack: "Repeat this track",
     prev: "Previous chapter",
     next: "Next chapter",
@@ -98,6 +91,7 @@ const dict = {
     fwd30: "Forward 30 seconds",
     seek: "Position",
     language: "Language",
+    menu: "Menu",
     pickFolder: "More than one folder is named Library. Pick the one to read.",
     yourDrive: "your Drive",
     shared: "shared with you",
@@ -111,7 +105,11 @@ const dict = {
     cancelled: "Sign-in was cancelled.",
     retry: "Try again",
     emptyLibrary: "This Library folder has no audiobook files.",
-    chapterWord: "chapters",
+    notStarted: "Not started",
+    finished: "Finished",
+    pickOne: "Pick a book to begin",
+    startBook: "Start listening",
+    repeatShort: "Repeat",
   },
 } as const;
 
@@ -123,6 +121,11 @@ export function copy(lang: Lang): Copy {
 
 export function chapterCount(lang: Lang, count: number) {
   return lang === "zh-TW" ? `${count} 個章節` : `${count} ${count === 1 ? "chapter" : "chapters"}`;
+}
+
+/** `第 3 / 19 章` */
+export function chapterOf(lang: Lang, index: number, count: number) {
+  return lang === "zh-TW" ? `第 ${index + 1} / ${count} 章` : `Chapter ${index + 1} of ${count}`;
 }
 
 export function folderCaption(lang: Lang, owned: boolean | undefined, owner: string) {

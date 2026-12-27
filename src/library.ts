@@ -112,6 +112,19 @@ function spaceEnglish(value: string) {
     .trim();
 }
 
+/**
+ * What a window says. The series is already told by the line under the title,
+ * so `Middle School 01 First Day` becomes number 1 and `First Day`.
+ */
+export function coverText(book: Pick<Book, "title" | "seriesEn" | "seriesZh">): { volume: string; title: string } {
+  const title = book.title.trim();
+  const series = [book.seriesEn, book.seriesZh].find((name) => name && title.toLowerCase().startsWith(`${name.toLowerCase()} `));
+  const rest = series ? title.slice(series.length).trim() : title;
+  const numbered = rest.match(/^0*(\d{1,3})(?:[\s.:：、]+(.+))?$/);
+  if (!series || !numbered?.[1]) return { volume: "", title };
+  return { volume: numbered[1], title: numbered[2]?.trim() || title };
+}
+
 export type SeriesIconName = "hatchet" | "immune" | "middle-school" | "what-if" | "what-if-2";
 
 /** `What If?` and `WhatIf2` collapse to the series name, without matching a longer title. */
@@ -530,9 +543,8 @@ export function planChapterChoice(
 export type PlayerRoute = "shelf" | "book" | "player";
 
 /**
- * The mini player, including the repeat / continue toggle, is on screen as soon
- * as a book is open, even while it is still paused. After playback has started
- * it stays up on the shelf too. The full-screen player and the expanded sheet
+ * The mini player is on screen as soon as a book is open, even while it is still
+ * paused. After playback has started it stays up on the shelf too. The full-screen player and the expanded sheet
  * replace it.
  */
 export function miniPlayerVisible(input: {
@@ -613,6 +625,16 @@ export function bookFraction(book: Book, progress: ProgressMap) {
   const pos = record.chapters?.[record.chapterId]?.positionSeconds ?? record.positionSeconds ?? 0;
   const within = dur > 0 ? Math.min(1, Math.max(0, pos / dur)) : 0;
   return (index + within) / book.chapters.length;
+}
+
+/** The last chapter was heard to its end. */
+export function bookFinished(book: Book, progress: ProgressMap) {
+  const record = progress[book.id];
+  const last = book.chapters.at(-1);
+  if (!record || !last || record.chapterId !== last.id) return false;
+  const saved = record.chapters?.[last.id] ?? record;
+  const length = saved.chapterDurationSeconds ?? 0;
+  return length > 0 && saved.positionSeconds >= length - 2;
 }
 
 export function formatClock(seconds: number) {

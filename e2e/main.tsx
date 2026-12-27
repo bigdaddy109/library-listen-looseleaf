@@ -1,9 +1,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { InkProvider } from "@/lib/ink/react";
 import { buildLibrary, type Book, type Entry, type ProgressMap } from "../src/library";
 import { copy, type Lang } from "../src/i18n";
-import { BookScreen, Frame, Shelf } from "../src/views";
+import { AppMenu, BookScreen, Frame, Shelf } from "../src/views";
 import "../src/app.css";
 
 /** Wider than a phone, so a rendered Drive cover would blow the card out of the paper. */
@@ -85,12 +84,24 @@ const whatIf2Books = buildLibrary([
   fixtureEntry("Library/Immune/listen/Immune Part01/01.mp3"),
 ]);
 
+/** Far more books than a home library, for scrolling. */
+const manyBooks = buildLibrary(
+  Array.from({ length: 200 }, (_, n) => fixtureEntry(`Library/Series ${String(n).padStart(3, "0")}/listen/A Book With Number ${n}/01.mp3`)),
+);
+const manyProgress: ProgressMap = Object.fromEntries(
+  manyBooks.filter((_, n) => n % 3).map((book, n) => [
+    book.id,
+    { chapterId: "01.mp3", positionSeconds: 100 * ((n % 10) / 10), chapterDurationSeconds: 100, updatedAt: "2026-11-02T00:00:00.000Z", chapters: {} },
+  ]),
+);
+
 const fixture = params.get("fixture");
 const shelfBooks =
-  fixture === "grouped" ? groupedBooks : fixture === "whatif" ? whatIfBooks : fixture === "whatif2" ? whatIf2Books : books;
+  fixture === "many" ? manyBooks :  fixture === "grouped" ? groupedBooks : fixture === "whatif" ? whatIfBooks : fixture === "whatif2" ? whatIf2Books : books;
 
 function Harness() {
   const text = copy(lang);
+  const menu = <AppMenu text={text} lang={lang} setLang={() => undefined} onSignOut={() => undefined} />;
   if (params.get("fixture") === "immune") {
     const built = buildLibrary([
       fixtureEntry("Library/Immune/listen/Immune Part01/01.mp3"),
@@ -99,8 +110,8 @@ function Harness() {
     if (!built) return null;
     const current = { ...built, coverUrl: wideCover, coverFile: { name: "cover.jpg", driveId: "drive-cover" } };
     return (
-      <InkProvider>
-        <Frame text={text} lang={lang} setLang={() => undefined} mode="drive" heading={current.title} onSignOut={() => undefined}>
+      <>
+        <Frame>
           <BookScreen
             book={current}
             text={text}
@@ -110,19 +121,20 @@ function Harness() {
             clock=""
             paused
             onBack={() => undefined}
-            onOpenPlayer={() => undefined}
+            onPlay={() => undefined}
             onChapter={() => undefined}
+            menu={menu}
           />
         </Frame>
-      </InkProvider>
+      </>
     );
   }
   if (params.get("fixture") === "book") {
     const current = books[0];
     if (!current) return null;
     return (
-      <InkProvider>
-        <Frame text={text} lang={lang} setLang={() => undefined} mode="drive" heading={current.title} onSignOut={() => undefined}>
+      <>
+        <Frame>
           <BookScreen
             book={current}
             text={text}
@@ -132,23 +144,24 @@ function Harness() {
             clock="0:12"
             paused
             onBack={() => undefined}
-            onOpenPlayer={() => undefined}
+            onPlay={() => undefined}
             onChapter={() => undefined}
+            menu={menu}
           />
         </Frame>
-      </InkProvider>
+      </>
     );
   }
   return (
-    <InkProvider>
-      <Frame text={text} lang={lang} setLang={() => undefined} mode="drive" heading={text.shelf} onSignOut={() => undefined}>
+    <>
+      <Frame>
         <Shelf
           text={text}
           lang={lang}
           books={shelfBooks}
-          progress={progress}
+          progress={fixture === "many" ? manyProgress : progress}
           mode="drive"
-          query=""
+          query={params.get("query") ?? ""}
           setQuery={() => undefined}
           status="idle"
           error=""
@@ -156,9 +169,11 @@ function Harness() {
           onSignIn={() => undefined}
           onPickFolder={() => undefined}
           onOpen={() => undefined}
+          onContinue={() => undefined}
+          menu={menu}
         />
       </Frame>
-    </InkProvider>
+    </>
   );
 }
 
