@@ -121,6 +121,8 @@ for (const width of [320, 393, 834, 1194]) {
     await expect(page.locator('[aria-current="true"]')).toHaveCount(1);
     const top = await page.getByRole("button", { name: /^1\. Chapter 1/ }).evaluate((el) => el.getBoundingClientRect().top);
     expect(top).toBeLessThan(560);
+    /* The light around the window must not lie over the way back. */
+    await page.getByRole("button", { name: "回書架" }).click({ timeout: 3000 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
   });
 }
