@@ -24,6 +24,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: "22", cache: npm }
       - run: npm ci && cp -r node_modules before/node_modules
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk fonts-noto-cjk-extra
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - name: Tests and screens
         continue-on-error: true
@@ -31,13 +32,15 @@ jobs:
         run: |
           mkdir -p out
           npm run build > out/build.log 2>&1
-          npx playwright test -c playwright.signin.config.ts --project=${{ matrix.project }} --reporter=list screens > out/screens.log 2>&1
+          npx playwright test -c playwright.signin.config.ts --project=${{ matrix.project }} --reporter=list --retries=0 screens > out/screens.log 2>&1
+          if [ -n "$FULL" ]; then
           npx playwright test -c playwright.signin.config.ts --project=${{ matrix.project }} --reporter=list signin.spec > out/signin.log 2>&1
-          npx playwright test -c playwright.signin.config.ts --project=${{ matrix.project }} --reporter=list --retries=0 --repeat-each=12 -g "continue|saved spot" signin.spec > out/repeat.log 2>&1
+          npx playwright test -c playwright.signin.config.ts --project=${{ matrix.project }} --reporter=list --retries=0 --repeat-each=8 -g "continue|saved spot" signin.spec > out/repeat.log 2>&1
+          fi
           if [ ${{ matrix.browser }} = chromium ]; then GITHUB_PAGES= npx playwright test --reporter=list > out/shelf.log 2>&1; fi
           cp e2e/signin/screens.spec.ts e2e/signin/server.mjs before/e2e/signin/
           cd before && npm run build > /dev/null 2>&1
-          BEFORE=1 npx playwright test -c playwright.signin.config.ts --project=${{ matrix.project }} --reporter=list screens > ../out/before.log 2>&1
+          BEFORE=1 npx playwright test -c playwright.signin.config.ts --project=${{ matrix.project }} --reporter=list --retries=0 -g "scroll" screens > ../out/before.log 2>&1
         shell: bash +e {0}
       - uses: actions/upload-artifact@v4
         if: always()

@@ -49,6 +49,8 @@ const SAMPLE = {
   "海邊的燈塔-The-Lighthouse": { "The Lighthouse 01 - Storm Season": 8, "The Lighthouse 02 - Low Tide": 7 },
   Immune: { Immune: 45 },
   "What If": { "What If": 30 },
+  "What If 2": { "What If 2": 28 },
+  "紅樓夢": { "紅樓夢": 40 },
   "夜行列車-Night-Train": { "夜行列車": 16 },
 };
 const CHAPTERS = ["The Lake", "The Crash", "The Shelter", "First Light", "A Long Walk", "Rain", "Smoke", "The Ridge"];
@@ -59,6 +61,15 @@ for (const [series, books] of Object.entries(SAMPLE)) {
   sampleTree[`l-${series}`] = Object.keys(books).map((name) => folder(`b-${name}`, name));
   for (const [name, count] of Object.entries(books))
     sampleTree[`b-${name}`] = Array.from({ length: count }, (_, n) => mp3(`${name}-${n}`, `${String(n + 1).padStart(2, "0")} - ${CHAPTERS[n % 8]}.mp3`));
+}
+
+const manyTree = { library: [] };
+for (let n = 0; n < 200; n++) {
+  const id = String(n).padStart(3, "0");
+  manyTree.library.push(folder(`s${id}`, `Series ${id}`));
+  manyTree[`s${id}`] = [folder(`l${id}`, "listen")];
+  manyTree[`l${id}`] = [folder(`b${id}`, `A Book With Number ${n}`)];
+  manyTree[`b${id}`] = [mp3(`m${id}`, "01 - The Lake.mp3")];
 }
 
 let google;
@@ -107,7 +118,7 @@ function drive(url, req, res) {
     });
   }
   const parent = /'([^']+)' in parents/.exec(url.searchParams.get("q") || "")?.[1];
-  return json(res, 200, { files: parent ? ((google.sample ? sampleTree : TREE)[parent] ?? []) : [{ ...folder("library", "Library"), ownedByMe: true }] });
+  return json(res, 200, { files: parent ? ((google.sample === "many" ? manyTree : google.sample ? sampleTree : TREE)[parent] ?? []) : [{ ...folder("library", "Library"), ownedByMe: true }] });
 }
 
 async function control(req, res) {
