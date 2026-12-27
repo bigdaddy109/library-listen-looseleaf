@@ -1,6 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { InkProvider } from "@/lib/ink/react";
 import { clearAhead, openAhead } from "./ahead";
 import { demoBooks, ensureDemoProgress } from "./demo";
 import {
@@ -35,8 +33,9 @@ import {
   tokenLeftMs,
   type Return,
 } from "./session";
+import { shelfScenes } from "./scenes";
 import { usePlayer } from "./use-player";
-import { BookScreen, Frame, MiniPlayer, PlayerScreen, PlayerSheet, Shelf } from "./views";
+import { AppMenu, BookScreen, Frame, MiniPlayer, Notice, PlayerScreen, PlayerSheet, Shelf } from "./views";
 
 type Route = { name: "shelf" } | { name: "book"; id: string } | { name: "player"; id: string };
 type Status = "idle" | "signingIn" | "reconnecting" | "scanning";
@@ -343,20 +342,34 @@ export function App() {
     sheetOpen: playerOpen,
     started: player.started,
   });
-  const heading =
-    route.name === "player" && current ? current.title : route.name === "book" && current ? current.title : text.shelf;
+  const playerScreen = (book: Book, onBack: () => void, backLabel: string) => (
+    <PlayerScreen
+      book={book}
+      text={text}
+      lang={lang}
+      chapterTitle={player.chapter?.title || ""}
+      chapterIndex={player.chapter?.index ?? 0}
+      paused={player.paused}
+      clock={player.clock}
+      seconds={player.seconds}
+      duration={player.duration}
+      onBack={onBack}
+      backLabel={backLabel}
+      onToggle={() => void player.toggle()}
+      onPrev={() => player.changeChapter(-1)}
+      onNext={() => player.changeChapter(1)}
+      onSkip={(delta) => player.skip(delta)}
+      onSeek={(seconds) => player.seek(seconds)}
+      playbackMode={player.playbackMode}
+      onPlaybackMode={player.setPlaybackMode}
+    />
+  );
+  const menu = <AppMenu text={text} lang={lang} setLang={setLang} onSignOut={mode === "drive" ? signOut : undefined} />;
+  const scenes = shelfScenes(books);
 
   return (
-    <InkProvider>
-      <Frame
-        text={text}
-        lang={lang}
-        setLang={setLang}
-        mode={mode}
-        heading={heading}
-        onSignOut={signOut}
-        mini={showMini}
-      >
+    <>
+      <Frame mini={showMini}>
         {route.name === "shelf" ? (
           <Shelf
             text={text}
@@ -375,6 +388,7 @@ export function App() {
               if (token) void loadFolder(token, folder);
             }}
             onOpen={openBook}
+            menu={menu}
             playingId={player.paused ? "" : (player.book?.id ?? "")}
             onContinue={(id) => {
               const next = books.find((book) => book.id === id);
@@ -383,53 +397,48 @@ export function App() {
           />
         ) : null}
 
-        {route.name !== "shelf" && !current && status !== "idle" ? <p className="font-hand">{text.reconnecting}</p> : null}
-
-        {route.name !== "shelf" && !current && status === "idle" ? (
-          <EmptyMissing text={text} onBack={() => go({ name: "shelf" })} />
+        {route.name !== "shelf" && !current ? (
+          <div className="ll-page ll-book">
+            {status === "idle" ? (
+              <Notice>
+                <p>{text.emptyLibrary}</p>
+                <button type="button" className="ll-plain" onClick={() => go({ name: "shelf" })}>
+                  {text.backShelf}
+                </button>
+              </Notice>
+            ) : (
+              <Notice role="status">
+                <p>{text.reconnecting}</p>
+              </Notice>
+            )}
+          </div>
         ) : null}
 
         {route.name === "book" && current ? (
           <BookScreen
             book={current}
+            scene={scenes.get(current.id)}
             text={text}
             lang={lang}
             progress={progress}
             activeChapterId={player.book?.id === current.id ? (player.chapter?.id ?? "") : ""}
             clock={player.book?.id === current.id ? player.clock : ""}
             paused={player.book?.id === current.id ? player.paused : true}
-            dock={player.book?.id !== current.id}
             onBack={() => go({ name: "shelf" })}
-            onOpenPlayer={() => go({ name: "player", id: current.id })}
+            onPlay={() => player.continueBook(current)}
             onChapter={(index) => player.chooseChapter(current, index)}
+            menu={menu}
           />
         ) : null}
 
-        {route.name === "player" && current ? (
-          <PlayerScreen
-            book={current}
-            text={text}
-            chapterTitle={player.chapter?.title || ""}
-            paused={player.paused}
-            clock={player.clock}
-            durationClock={player.durationClock}
-            seconds={player.seconds}
-            duration={player.duration}
-            onBack={() => go({ name: "book", id: current.id })}
-            backLabel={text.backBook}
-            onToggle={() => void player.toggle()}
-            onPrev={() => player.changeChapter(-1)}
-            onNext={() => player.changeChapter(1)}
-            onSkip={(delta) => player.skip(delta)}
-            onSeek={(seconds) => player.seek(seconds)}
-            playbackMode={player.playbackMode}
-            onPlaybackMode={player.setPlaybackMode}
-          />
-        ) : null}
+        {route.name === "player" && current
+          ? playerScreen(current, () => go({ name: "book", id: current.id }), text.backBook)
+          : null}
       </Frame>
       {showMini && player.book && player.chapter ? (
         <MiniPlayer
           book={player.book}
+          scene={scenes.get(player.book.id)}
           chapter={player.chapter.title}
           text={text}
           paused={player.paused}
@@ -440,41 +449,11 @@ export function App() {
         />
       ) : null}
       {playerOpen && player.book ? (
-        <PlayerSheet collapseLabel={text.collapse} onClose={() => setPlayerOpen(false)}>
-          <PlayerScreen
-            sheet
-            book={player.book}
-            text={text}
-            chapterTitle={player.chapter?.title || ""}
-            paused={player.paused}
-            clock={player.clock}
-            durationClock={player.durationClock}
-            seconds={player.seconds}
-            duration={player.duration}
-            onBack={() => setPlayerOpen(false)}
-            backLabel={text.collapse}
-            onToggle={() => void player.toggle()}
-            onPrev={() => player.changeChapter(-1)}
-            onNext={() => player.changeChapter(1)}
-            onSkip={(delta) => player.skip(delta)}
-            onSeek={(seconds) => player.seek(seconds)}
-            playbackMode={player.playbackMode}
-            onPlaybackMode={player.setPlaybackMode}
-          />
+        <PlayerSheet onClose={() => setPlayerOpen(false)}>
+          {(close) => (player.book ? playerScreen(player.book, close, text.collapse) : null)}
         </PlayerSheet>
       ) : null}
       <audio ref={player.audioRef} preload="metadata" playsInline style={{ position: "absolute", width: 1, height: 1, opacity: 0 }} />
-    </InkProvider>
-  );
-}
-
-function EmptyMissing({ text, onBack }: { text: ReturnType<typeof copy>; onBack: () => void }) {
-  return (
-    <div className="flex flex-col items-start gap-3">
-      <p>{text.emptyLibrary}</p>
-      <Button variant="outline" onClick={onBack}>
-        {text.backShelf}
-      </Button>
-    </div>
+    </>
   );
 }
