@@ -1,0 +1,18 @@
+
+Running 13 tests using 1 worker
+
+  ✓   1 [iphone-webkit] › e2e/signin/signin.spec.ts:35:1 › one sign-in survives a reload and a new visit, in the same place (1.8s)
+  ✓   2 [iphone-webkit] › e2e/signin/signin.spec.ts:59:1 › a first visit stays on the demo shelf and does not go to Google (953ms)
+  ✓   3 [iphone-webkit] › e2e/signin/signin.spec.ts:66:1 › when Google wants a click it asks once, and the click goes back to the book (2.9s)
+  ✓   4 [iphone-webkit] › e2e/signin/signin.spec.ts:80:1 › the worker gets the token back after the browser stopped it (880ms)
+  ✓   5 [iphone-webkit] › e2e/signin/signin.spec.ts:114:1 › playback goes on into the next chapter after the token ran out (29.0s)
+  ✓   6 [iphone-webkit] › e2e/signin/signin.spec.ts:125:1 › a private window plays on after the token ran out too (28.1s)
+  ✓   7 [iphone-webkit] › e2e/signin/signin.spec.ts:130:1 › pressing a chapter after the token ran out renews it and lands on the player (5.7s)
+  ✓   8 [iphone-webkit] › e2e/signin/signin.spec.ts:164:1 › one press on continue plays from the saved spot, and the shelf stays (3.9s)
+  ✓   9 [iphone-webkit] › e2e/signin/signin.spec.ts:219:3 › the saved spot is kept when the length of the file comes late (3.0s)
+  ✓  10 [iphone-webkit] › e2e/signin/signin.spec.ts:219:3 › the saved spot is kept when the length of the file never comes on the first load (4.1s)
+  ✓  11 [iphone-webkit] › e2e/signin/signin.spec.ts:235:1 › continue renews the sign-in when the token ran out (5.7s)
+  ✓  12 [iphone-webkit] › e2e/signin/signin.spec.ts:254:1 › signing out forgets the account and does not come back by itself (1.8s)
+  ✓  13 [iphone-webkit] › e2e/signin/signin.spec.ts:266:1 › the home screen gets a picture and a short name (453ms)
+
+  13 passed (1.5m)

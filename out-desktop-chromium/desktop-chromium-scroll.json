@@ -1,0 +1,34 @@
+{
+ "result": {
+  "first": {
+   "frames": 430,
+   "median": 16.7,
+   "p95": 22.6,
+   "worst": 29.9,
+   "slowerThan34ms": 0
+  },
+  "again": {
+   "frames": 430,
+   "median": 16.7,
+   "p95": 19.5,
+   "worst": 37.6,
+   "slowerThan34ms": 1
+  },
+  "longTasks": 0,
+  "nodes": 2318,
+  "height": 26635,
+  "pictures": 2,
+  "pictureKB": 76,
+  "images": 4
+ },
+ "metrics": [
+  {
+   "name": "Nodes",
+   "value": 9079
+  },
+  {
+   "name": "JSHeapUsedSize",
+   "value": 12327008
+  }
+ ]
+}

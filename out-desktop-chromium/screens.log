@@ -1,0 +1,9 @@
+
+Running 3 tests using 1 worker
+
+  ✓  1 [desktop-chromium] › e2e/signin/screens.spec.ts:39:3 › screens a (16.6s)
+  -  2 [desktop-chromium] › e2e/signin/screens.spec.ts:39:3 › screens b
+  ✓  3 [desktop-chromium] › e2e/signin/screens.spec.ts:94:1 › scroll 200 books (18.6s)
+
+  1 skipped
+  2 passed (36.5s)

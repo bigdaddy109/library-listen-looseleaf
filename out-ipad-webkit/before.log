@@ -1,0 +1,6 @@
+
+Running 1 test using 1 worker
+
+  ✓  1 [ipad-webkit] › e2e/signin/screens.spec.ts:94:1 › scroll 200 books (1.1m)
+
+  1 passed (1.1m)

@@ -1,0 +1,27 @@
+
+Running 22 tests using 2 workers
+
+  ✓   2 [chromium] › e2e/shelf-layout.spec.ts:10:7 › signed-in shelf › en at 320px (1.1s)
+  ✓   1 [chromium] › e2e/shelf-layout.spec.ts:10:7 › signed-in shelf › en at 350px (1.3s)
+  ✓   3 [chromium] › e2e/shelf-layout.spec.ts:10:7 › signed-in shelf › en at 375px (1.0s)
+  ✓   4 [chromium] › e2e/shelf-layout.spec.ts:10:7 › signed-in shelf › en at 430px (1.1s)
+  ✓   5 [chromium] › e2e/shelf-layout.spec.ts:10:7 › signed-in shelf › en at 834px (1.1s)
+  ✓   6 [chromium] › e2e/shelf-layout.spec.ts:10:7 › signed-in shelf › en at 1024px (1.1s)
+  ✓   8 [chromium] › e2e/shelf-layout.spec.ts:10:7 › signed-in shelf › zh-TW at 320px (862ms)
+  ✓   7 [chromium] › e2e/shelf-layout.spec.ts:10:7 › signed-in shelf › en at 1440px (1.2s)
+  ✓   9 [chromium] › e2e/shelf-layout.spec.ts:10:7 › signed-in shelf › zh-TW at 350px (926ms)
+  ✓  10 [chromium] › e2e/shelf-layout.spec.ts:10:7 › signed-in shelf › zh-TW at 375px (956ms)
+  ✓  11 [chromium] › e2e/shelf-layout.spec.ts:10:7 › signed-in shelf › zh-TW at 430px (935ms)
+  ✓  12 [chromium] › e2e/shelf-layout.spec.ts:10:7 › signed-in shelf › zh-TW at 834px (1.1s)
+  ✓  13 [chromium] › e2e/shelf-layout.spec.ts:10:7 › signed-in shelf › zh-TW at 1024px (1.1s)
+  ✓  14 [chromium] › e2e/shelf-layout.spec.ts:10:7 › signed-in shelf › zh-TW at 1440px (1.2s)
+  ✓  15 [chromium] › e2e/shelf-layout.spec.ts:82:1 › each window shows how far the book is (1.5s)
+  ✓  17 [chromium] › e2e/shelf-layout.spec.ts:109:1 › a search with no result says so (761ms)
+  ✓  16 [chromium] › e2e/shelf-layout.spec.ts:95:1 › a long shelf only fetches the pictures it needs, and shares them (2.0s)
+  ✓  18 [chromium] › e2e/shelf-layout.spec.ts:117:3 › the book page at 320px shows the title once and the chapters soon (915ms)
+  ✓  19 [chromium] › e2e/shelf-layout.spec.ts:117:3 › the book page at 393px shows the title once and the chapters soon (965ms)
+  ✓  20 [chromium] › e2e/shelf-layout.spec.ts:117:3 › the book page at 834px shows the title once and the chapters soon (1.1s)
+  ✓  21 [chromium] › e2e/shelf-layout.spec.ts:117:3 › the book page at 1194px shows the title once and the chapters soon (1.1s)
+  ✓  22 [chromium] › e2e/shelf-layout.spec.ts:130:1 › the menu holds the language and signing out (803ms)
+
+  22 passed (14.3s)

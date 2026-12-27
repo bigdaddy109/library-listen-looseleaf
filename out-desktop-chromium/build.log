@@ -1,0 +1,58 @@
+
+> build
+> tsc -p tsconfig.json --noEmit && vite build
+
+[36mvite v8.3.5 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 170 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                              1.39 kB │ gzip:   0.54 kB
+dist/assets/wall-DecMUVqb.webp                              10.78 kB
+dist/assets/flowers-CWRE2S3f.webp                           11.13 kB
+dist/assets/forest-low-BHK9lWaM.webp                        12.54 kB
+dist/assets/cafeteria-dusk-Uxo3cN9o.webp                    13.73 kB
+dist/assets/bus-dusk-DI5o3HEz.webp                          13.92 kB
+dist/assets/lighthouse-low-DhNCWzOk.webp                    13.96 kB
+dist/assets/cafeteria-low-CDs7OPDV.webp                     14.05 kB
+dist/assets/classroom-low-D0-OVXsv.webp                     14.06 kB
+dist/assets/den-low-DteZuOTr.webp                           14.29 kB
+dist/assets/lighthouse-dusk-Cx5Dekv_.webp                   14.30 kB
+dist/assets/forest-dusk-BGRtfaQr.webp                       14.34 kB
+dist/assets/moon-dusk-CZPxpfQt.webp                         14.54 kB
+dist/assets/moon-low-DPLgzwaO.webp                          14.60 kB
+dist/assets/den-dusk-B9VsWnGv.webp                          14.80 kB
+dist/assets/corridor-low-Buij-NmR.webp                      15.20 kB
+dist/assets/bus-low-gdvDHiuw.webp                           17.30 kB
+dist/assets/cells-dusk-CLSIgYc4.webp                        17.32 kB
+dist/assets/corridor-dusk-nmq6OkM3.webp                     17.59 kB
+dist/assets/cells-low-CSUNKDig.webp                         17.75 kB
+dist/assets/classroom-dusk-Ch4xn0tl.webp                    17.87 kB
+dist/assets/floating-dusk-aJOJ_xyV.webp                     17.88 kB
+dist/assets/floating-low-BEHLgGiL.webp                      17.91 kB
+dist/assets/cafeteria-full-D0gboJNf.webp                    18.50 kB
+dist/assets/noto-serif-tc-latin-700-normal-DKb5hUyf.woff2   18.70 kB
+dist/assets/lighthouse-full-BFDYk6jj.webp                   19.19 kB
+dist/assets/forest-full-BUczmEsR.webp                       19.59 kB
+dist/assets/moon-full-DZB7q2vr.webp                         19.94 kB
+dist/assets/den-full-CFYf7paE.webp                          20.08 kB
+dist/assets/train-low-DYNF2SMv.webp                         20.20 kB
+dist/assets/train-dusk-BfQLkVUh.webp                        20.72 kB
+dist/assets/bus-full-ZMuO4nez.webp                          22.51 kB
+dist/assets/cells-full-BExpCaTf.webp                        22.53 kB
+dist/assets/floating-full-C37sEqUc.webp                     22.94 kB
+dist/assets/corridor-full-DJVtbqdz.webp                     23.25 kB
+dist/assets/classroom-full-Dn_y-ExK.webp                    23.28 kB
+dist/assets/train-full-D2d5iYTJ.webp                        28.13 kB
+dist/assets/roof-phone-quiet-Dx5_Dlcq.webp                  66.69 kB
+dist/assets/roof-phone-lit-DbcKtiQJ.webp                    69.02 kB
+dist/assets/player-phone-night-Dff0ajBb.webp                91.84 kB
+dist/assets/player-phone-dawn-eiCUlDxM.webp                117.46 kB
+dist/assets/roof-wide-quiet-Puz2RwRP.webp                  146.57 kB
+dist/assets/roof-wide-lit-CP0fQS5-.webp                    146.75 kB
+dist/assets/player-wide-night-CNqH0Reg.webp                165.11 kB
+dist/assets/player-wide-dawn-BQZyA9ye.webp                 207.77 kB
+dist/assets/index-DMKyWpr0.css                              46.55 kB │ gzip:  10.69 kB
+dist/assets/index-Cp4wTAIH.js                              374.19 kB │ gzip: 120.29 kB
+
+[32m✓ built in 336ms[39m

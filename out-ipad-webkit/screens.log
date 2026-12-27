@@ -1,0 +1,8 @@
+
+Running 3 tests using 1 worker
+
+  ✓  1 [ipad-webkit] › e2e/signin/screens.spec.ts:39:3 › screens a (30.8s)
+  ✓  2 [ipad-webkit] › e2e/signin/screens.spec.ts:39:3 › screens b (26.7s)
+  ✓  3 [ipad-webkit] › e2e/signin/screens.spec.ts:94:1 › scroll 200 books (22.2s)
+
+  3 passed (1.4m)

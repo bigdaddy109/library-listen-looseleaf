@@ -1,0 +1,25 @@
+{
+ "result": {
+  "first": {
+   "frames": 430,
+   "median": 16,
+   "p95": 45,
+   "worst": 100,
+   "slowerThan34ms": 68
+  },
+  "again": {
+   "frames": 430,
+   "median": 16,
+   "p95": 40,
+   "worst": 176,
+   "slowerThan34ms": 55
+  },
+  "longTasks": 0,
+  "nodes": 2318,
+  "height": 26635,
+  "pictures": 2,
+  "pictureKB": 76,
+  "images": 4
+ },
+ "metrics": []
+}
