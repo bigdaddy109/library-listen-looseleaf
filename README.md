@@ -1,12 +1,14 @@
 # Library Listen Looseleaf
 
-筆記本紙的聽書書架。網址是 <https://bigdaddy109.github.io/library-listen-looseleaf/>。
+聽書書架，畫成一棟末日後還亮著燈的圖書館。網址是 <https://bigdaddy109.github.io/library-listen-looseleaf/>。
 
 讀 Google 雲端硬碟裡名為 `Library` 的資料夾，只讀。系列資料夾的樣子是 `中文-English/listen/書名/`，旁邊可以有電子書和封面。例如 `上學不容易-Middle-School`、`手斧男孩-Hatchet`。
 
 還沒登入時，畫面上是**示範書架**（靜音音檔）。用 Google 登入之後，換成你的 Library。打開一本書不會自己播放，會停在上次的位置，等你按播放。書架最上面的「繼續聽」按一下，就從上次的位置播放。
 
-書架是封面牆，手機一排兩本，平板三到四本。每個系列有自己的顏色，由 `src/library.ts` 的 `seriesTones` 決定。語言和登出在右上角的選單，播放方式在大播放器。
+書架是長滿植物的大樓，每本書是一扇窗，手機一排兩扇，平板三到四扇。還沒聽的書是黃昏的房間，開始聽就亮起冷光，聽得越多越亮，聽完窗邊會開花。播放器的天空也跟著整本書的進度，從黑夜走到天亮。這道冷光只用在播放和進度。語言和登出在右上角的選單，播放方式在大播放器。
+
+窗裡的場景在 `src/assets/library/`，每個場景三張圖：`-dusk`（還沒聽）、`-low`（剛開始）、`-full`（全亮）。哪本書用哪個場景寫在 `src/scenes.ts`。沒有自己場景的書先用通用房間 `den`。
 
 介面可以切換繁體中文和英文。
 
@@ -58,4 +60,6 @@ npm run test:signin
 
 ## Looseleaf
 
-畫面元件是從 [Looseleaf](https://github.com/kevintngo/looseleaf) 的 commit `4bdb647940e2fefb3cebb394f3bad25c766a27d2` 複製進來的，授權是 MIT。說明在 `vendor/looseleaf/SOURCE.md`。
+舊版筆記本紙的畫面元件（`src/components/ui`、`src/lib/ink`、`src/styles`）還留著，現在的畫面沒有用到。它們是從 [Looseleaf](https://github.com/kevintngo/looseleaf) 的 commit `4bdb647940e2fefb3cebb394f3bad25c766a27d2` 複製進來的，授權是 MIT。說明在 `vendor/looseleaf/SOURCE.md`。
+
+書名的英文字型是 Noto Serif TC，授權在 `src/assets/fonts/noto-serif-tc-LICENSE`。

@@ -126,7 +126,7 @@ button:focus-visible,
   position: absolute;
   z-index: 0;
   inset: 100% 0 auto;
-  height: 220px;
+  height: 110px;
   background: linear-gradient(rgb(150 104 82 / 0.38), transparent);
   content: "";
   pointer-events: none;
@@ -408,6 +408,12 @@ p.ll-room-title {
   position: relative;
   display: block;
   aspect-ratio: 172 / 150;
+  /* Its light and ivy reach over whatever is next to it. */
+  pointer-events: none;
+}
+
+.ll-window[data-state="finished"] {
+  z-index: 1;
 }
 
 /* The pictures hold some of the wall around the window too, so they are larger than it. */
@@ -512,6 +518,8 @@ p.ll-room-title {
 /* ---- a book ---- */
 
 .ll-top {
+  position: relative;
+  z-index: 2;
   display: flex;
   min-height: 56px;
   align-items: center;

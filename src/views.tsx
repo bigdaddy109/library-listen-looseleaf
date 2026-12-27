@@ -387,7 +387,7 @@ export function BookScreen({
         <div className="ll-book-words">
           <p className="ll-book-series">
             {seriesLine(book)}
-            {volume ? ` · ${volume}` : ""}
+            {volume ? `\u00a0${volume}` : ""}
           </p>
           <h1>{title}</h1>
           <p className="ll-book-facts">
